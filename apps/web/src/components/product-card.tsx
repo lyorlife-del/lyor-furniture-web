@@ -55,7 +55,7 @@ export function ProductCard({
                   : "Made for everyday"}
           </span>
         </Link>
-        <WishlistButton href={href} name={product.name} />
+        <WishlistButton href={href} name={product.name} image={product.image} />
       </div>
       <div className="product-info">
         <p className="eyebrow">

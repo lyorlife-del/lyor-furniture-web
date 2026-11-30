@@ -280,3 +280,42 @@ test("a confirmed PIN refreshes catalogue and detail across tabs without losing 
   await page.reload();
   await expect(page.locator(".catalog-title")).toContainText("201304");
 });
+
+test("checkout checks available windows and returns a pending demo receipt", async ({ page }) => {
+  await page.goto("/noida/product/mira-sofa?tenure=12");
+  await page.getByRole("button", { name: "Add to your space" }).click();
+  await expect(page.getByRole("status")).toContainText("added to your cart");
+  await page.getByRole("link", { name: /^Cart/ }).click();
+  await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();
+  await expect(page.getByText("Local demo identity selected", { exact: true })).toBeVisible();
+
+  const confirm = async (pin: string) => {
+    await page.locator("#editorial-location").click();
+    await page.getByLabel("Delivery PIN", { exact: true }).fill(pin);
+    await page.getByRole("button", { name: "Check delivery", exact: true }).click();
+    await page.getByRole("button", { name: "Use this PIN" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await confirm("110024");
+  await expect(page.getByText("No delivery windows are available", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Get a server quote" })).toBeDisabled();
+  await confirm("201304");
+  await page.getByLabel("Delivery window").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Get a server quote" }).click();
+  await page.getByRole("link", { name: "Review demo checkout" }).click();
+  await expect(page.getByRole("heading", { name: "Delivery to Noida" })).toBeVisible();
+  await expect(page.getByText("12 month rental", { exact: false })).toBeVisible();
+  await page.locator("#name").fill("Fictional Test Customer");
+  await page.locator("#phone").fill("9000000000");
+  await page.locator("#street").fill("Demo apartment, Demo Street");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Submit demo order request" }).click();
+  await expect(page.getByText("Demo request received", { exact: true })).toBeVisible();
+  const receipt = page.locator(".order-highlight");
+  await expect(receipt.getByText("not collected", { exact: true })).toBeVisible();
+  await expect(receipt.getByText("held demo", { exact: true })).toBeVisible();
+  await expect(receipt.getByText("Requested window", { exact: false })).toBeVisible();
+  await receipt.getByRole("button", { name: "Cancel demo delivery request" }).click();
+  await expect(receipt.getByText("demo hold cancelled", { exact: true })).toBeVisible();
+  await expect(receipt.getByText("released", { exact: true })).toBeVisible();
+});

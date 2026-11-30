@@ -10,10 +10,16 @@ import { PriceSummary } from "@/components/price-summary";
 import { api, errorMessage } from "@/lib/api";
 import { storeQuote, useCurrentQuote } from "@/lib/hooks";
 import type { Order } from "@/lib/types";
+import { deliveryWindowLabel } from "@/lib/delivery-window";
+import { browserStorage } from "@/lib/browser-storage";
+import { DeliveryLocationButton } from "@/components/delivery-location-button";
+
+const receiptStorage = browserStorage("sessionStorage");
 export default function Checkout() {
-  const { session, pin, cart, cartState, refreshCart } = useStore(),
+  const { session, pin, cart, cartState, refreshCart, deliveryCheckout } = useStore(),
     router = useRouter();
-  const quote = useCurrentQuote(cart, session, pin);
+  const currentQuote = useCurrentQuote(cart, session, pin);
+  const quote = currentQuote && Boolean(currentQuote.delivery) === deliveryCheckout ? currentQuote : null;
   const items = new Map(cart?.products.map((product) => [product.id, product]));
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -27,13 +33,13 @@ export default function Checkout() {
     setBusy(true);
     setError("");
     const form = new FormData(event.currentTarget);
-    let key = sessionStorage.getItem("lyor-order-key-" + quote.id);
+    let key = receiptStorage.getItem("lyor-order-key-" + quote.id);
     if (!key) {
       key = crypto.randomUUID();
-      sessionStorage.setItem("lyor-order-key-" + quote.id, key);
+      receiptStorage.setItem("lyor-order-key-" + quote.id, key);
     }
     try {
-      const order = await api<Order>("orders", {
+      const order = await api<Pick<Order, "id">>(quote.delivery ? "delivery/requests" : "orders", {
         method: "POST",
         signal: controller.signal,
         headers: { "Idempotency-Key": key },
@@ -45,7 +51,9 @@ export default function Checkout() {
             phone: String(form.get("phone")),
             street: String(form.get("street")),
             pin: String(form.get("pin")),
+            ...(quote.delivery && { city: quote.delivery.city, state: quote.delivery.state, country: quote.delivery.country }),
           },
+          ...(quote.delivery && { slotId: quote.delivery.window.id }),
           consent: form.get("consent") === "on",
         }),
       });
@@ -98,7 +106,10 @@ export default function Checkout() {
       ) : (
         <div className="two-column">
           <form className="panel" onSubmit={submit}>
-            <h2>Delivery to Noida</h2>
+            <h2>Delivery to {quote.delivery?.city ?? "Noida"}</h2>
+            {quote.delivery && (
+              <p className="small-note">{deliveryWindowLabel(quote.delivery.window)} · {quote.delivery.state}, India</p>
+            )}
             <label htmlFor="name">Name · fictional demo details</label>
             <input
               id="name"
@@ -126,11 +137,12 @@ export default function Checkout() {
               name="street"
               minLength={8}
               maxLength={300}
-              placeholder="Demo apartment, Demo Street, Noida"
+              placeholder="Demo apartment, Demo Street"
               required
             />
             <label htmlFor="pin">PIN from your quote</label>
             <input id="pin" name="pin" value={quote.pin} readOnly />
+            {quote.delivery && <DeliveryLocationButton />}
             <label className="mt-6">
               <input type="checkbox" name="consent" required />
               <span>
@@ -183,8 +195,9 @@ export default function Checkout() {
               <PriceSummary breakdown={quote.breakdown} />
             </div>
             <p className="small-note">
-              Submission creates a pending request. The separate demo worker
-              processes it; pending does not mean reserved or paid.
+              {quote.delivery
+                ? "Submission creates a pending demo request with a temporary hold in the local simulator. No payment is collected."
+                : "Submission creates a pending request for the separate demo worker. Stock and payment have separate statuses."}
             </p>
           </aside>
         </div>

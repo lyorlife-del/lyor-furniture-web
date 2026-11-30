@@ -1,6 +1,6 @@
 # Delivery eligibility and slots
 
-Planned LOC-01 through LOC-04 behavior. The user-approved scope is Delhi's entire NCT and Gurugram city; the verified postal list is pending.
+LOC-04 implements slot checks in the synthetic demo. The approved coverage policy includes Delhi's entire NCT and Gurugram city. The verified postal list is pending.
 
 1. Load the active complete postal-reference version and the company configuration revision.
 2. Resolve PIN existence and reliable geography. Unavailable reference data is an unavailable decision, not evidence that a PIN does not exist.

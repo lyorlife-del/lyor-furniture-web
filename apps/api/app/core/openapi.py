@@ -3,8 +3,12 @@ from fastapi import FastAPI
 REQUIRES_IDENTITY = {
     "createOrder", "listMyOrders", "getMyOrder",
     "adminCatalog", "publishListing", "integrationExceptions", "replayException",
+    "createDeliveryQuote", "submitDeliveryRequest", "getDeliveryRequest", "cancelDeliveryRequest",
+    "readServiceabilityAdmin", "createServiceabilityZone", "updateServiceabilityZone",
+    "createServiceabilityMembership", "updateServiceabilityMembership",
+    "createServiceabilitySlot", "updateServiceabilitySlot", "listMyExpansionInterests",
 }
-OPTIONAL_IDENTITY = {"getCart", "saveCart", "createQuote"}
+OPTIONAL_IDENTITY = {"getCart", "saveCart", "createQuote", "saveExpansionInterest", "withdrawExpansionInterest"}
 
 
 def document_legacy_contract(app: FastAPI) -> None:

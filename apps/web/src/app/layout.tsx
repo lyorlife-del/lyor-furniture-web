@@ -8,6 +8,7 @@ import { demoCookie, demoIdentity } from "@/lib/demo-session";
 import "./globals.css";
 import "./editorial-home.css";
 import "./marketplace.css";
+import "./storefront-navigation.css";
 export const metadata: Metadata = {
   title: {
     default: "LYOR Furniture — Make room for life",
@@ -27,10 +28,16 @@ export default async function RootLayout({
         <a href="#main-content" className="skip-link">
           Skip to content
         </a>
-        <StoreProvider initialSession={session} catalogueLocation={locationCatalogueEnabled()}
-          initialPreference={await readCatalogPreference().catch(() => null)}>
+        <StoreProvider
+          initialSession={session}
+          catalogueLocation={locationCatalogueEnabled()}
+          deliveryCheckout={locationCatalogueEnabled() && process.env.LOCATION_CHECKOUT_ENABLED === "true"}
+          deliveryAdmin={process.env.LOCATION_ADMIN_ENABLED === "true"}
+          initialPreference={await readCatalogPreference().catch(() => null)}
+        >
           <Header
             currentLocation={process.env.LOCATION_DETECTION_ENABLED === "true"}
+            coverageInterest={process.env.LOCATION_INTEREST_ENABLED === "true"}
             databaseServiceability={
               process.env.LOCATION_SERVICEABILITY_ENABLED === "true"
             }

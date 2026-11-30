@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import * as Dialog from "@radix-ui/react-dialog";
+import { Button } from "@lyor/ui";
 import { useSyncExternalStore } from "react";
 import { useStore } from "./store-provider";
+import { StorefrontRow } from "./storefront-pages";
 
 const media = "/images/home/";
-type Favorite = { href: string; name: string };
+type Favorite = { href: string; name: string; image?: string };
 const wishlistKey = "lyor-home-wishlist-v1";
 const wishlistEvent = "lyor-home-wishlist";
 
@@ -28,49 +29,84 @@ function wishlistSnapshot() {
   }
 }
 
-function useWishlist(): Favorite[] {
-  const snapshot = useSyncExternalStore(
-    subscribe,
-    wishlistSnapshot,
-    () => "[]",
-  );
+function readWishlist(snapshot: string): Favorite[] {
   try {
     const parsed: unknown = JSON.parse(snapshot);
     return Array.isArray(parsed)
-      ? parsed.filter(
-          (item): item is Favorite =>
-            typeof item?.href === "string" &&
-            item.href.startsWith("/noida/") &&
-            typeof item.name === "string",
-        )
+      ? parsed.flatMap((item) => {
+          if (
+            typeof item?.href !== "string" ||
+            !/^\/[\w-]+\/product\/[\w-]+(?:\?mode=(?:rent|buy))?$/.test(
+              item.href,
+            ) ||
+            typeof item.name !== "string"
+          )
+            return [];
+          const image =
+            typeof item.image === "string" &&
+            /^\/images\/[\w.-]+(?:\/[\w.-]+)*$/.test(item.image)
+              ? item.image
+              : undefined;
+          return [{ href: item.href, name: item.name, image }];
+        })
       : [];
   } catch {
     return [];
   }
 }
 
-export function WishlistButton({ href, name }: Favorite) {
-  const items = useWishlist();
+function useWishlist() {
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    wishlistSnapshot,
+    () => null,
+  );
+  return snapshot === null ? null : readWishlist(snapshot);
+}
+
+function useToggleFavorite() {
   const { notify } = useStore();
-  const saved = items.some((item) => item.href === href);
-  function toggle() {
-    const updated = saved
-      ? items.filter((item) => item.href !== href)
-      : [...items, { href, name }];
+  return (favorite: Favorite) => {
+    const items = readWishlist(wishlistSnapshot());
+    const updated = items.some((item) => item.href === favorite.href)
+      ? items.filter((item) => item.href !== favorite.href)
+      : [...items, favorite];
     try {
       localStorage.setItem(wishlistKey, JSON.stringify(updated));
       window.dispatchEvent(new Event(wishlistEvent));
     } catch {
       notify("Your browser could not save the wishlist.");
     }
-  }
+  };
+}
+
+export function WishlistButton({
+  href,
+  name,
+  image,
+  text = false,
+}: Favorite & { text?: boolean }) {
+  const saved = useWishlist()?.some((item) => item.href === href) ?? false;
+  const toggle = useToggleFavorite();
+  if (text)
+    return (
+      <Button
+        variant="outline"
+        type="button"
+        aria-label={saved ? `Remove ${name} from wishlist` : `Save ${name}`}
+        aria-pressed={saved}
+        onClick={() => toggle({ href, name, image })}
+      >
+        {saved ? "Remove from wishlist" : "Save to wishlist"}
+      </Button>
+    );
   return (
     <button
       type="button"
       className="editorial-save"
       aria-label={saved ? `Remove ${name} from wishlist` : `Save ${name}`}
       aria-pressed={saved}
-      onClick={toggle}
+      onClick={() => toggle({ href, name, image })}
     >
       <Image
         src={media + "nav-heart.svg"}
@@ -83,11 +119,15 @@ export function WishlistButton({ href, name }: Favorite) {
   );
 }
 
-export function HomeWishlist() {
+export function WishlistLink() {
   const items = useWishlist();
   return (
-    <Dialog.Root>
-      <Dialog.Trigger className="editorial-header-icon">
+    <Link
+      href="/wishlist"
+      aria-label="Wishlist"
+      className="editorial-header-icon"
+    >
+      <span className="editorial-cart-image">
         <Image
           src={media + "nav-heart.svg"}
           width={20}
@@ -95,33 +135,48 @@ export function HomeWishlist() {
           alt=""
           unoptimized
         />
-        <span>Wishlist</span>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="dialog-content">
-          <Dialog.Title>Your wishlist</Dialog.Title>
-          <Dialog.Description>Saved on this device.</Dialog.Description>
-          <Dialog.Close className="dialog-close" aria-label="Close wishlist">
-            ×
-          </Dialog.Close>
-          {items.length ? (
-            <ul className="mt-5 grid gap-2">
-              {items.map((item) => (
-                <li key={item.href}>
-                  <Dialog.Close asChild>
-                    <Link className="text-link" href={item.href}>
-                      {item.name}
-                    </Link>
-                  </Dialog.Close>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-5">Save a favorite to find it here.</p>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <small>{items?.length ?? 0}</small>
+      </span>
+      <span>Wishlist</span>
+    </Link>
+  );
+}
+
+export function WishlistItems() {
+  const items = useWishlist();
+  if (items === null) return <p role="status">Loading saved items…</p>;
+  return (
+    <>
+      {items.length ? (
+        <div className="storefront-rows">
+          {items.map((item) => (
+            <StorefrontRow
+              key={item.href}
+              name={item.name}
+              image={item.image}
+              caption="Saved on this device"
+            >
+              <Button asChild>
+                <Link href={item.href}>
+                  View item <span aria-hidden="true">→</span>
+                </Link>
+              </Button>
+              <WishlistButton {...item} text />
+            </StorefrontRow>
+          ))}
+        </div>
+      ) : (
+        <div className="storefront-empty wishlist-empty">
+          <h2>A little inspiration, saved for later.</h2>
+          <p>Tap the heart on an item to add it to your wishlist.</p>
+          <Button asChild>
+            <Link href="/noida/rent">Explore rentals</Link>
+          </Button>
+        </div>
+      )}
+      <p className="storefront-count" role="status">
+        Saved items <strong>{items.length}</strong>
+      </p>
+    </>
   );
 }

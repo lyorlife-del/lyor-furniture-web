@@ -1,6 +1,6 @@
 # Location-aware checkout
 
-Planned LOC-04 flow. Preserve the existing demo request receipt; no payment, slot or Odoo reservation is implemented by LOC-00.
+LOC-04 implements this flow for the synthetic demo. Both checkout flags default to off. Steps 6–8 describe dependencies for a later live rollout.
 
 1. Require an authenticated customer and a confirmed PIN. Validate full supported address fields and country/city/state/PIN consistency on the server. Detection does not verify the customer's address; missing required operational verification blocks confirmation.
 2. Build a versioned delivery quote from owned cart, revision, confirmed PIN, eligible zone, slot and existing price rules. Bind delivery context into the signed payload and record its expiry. No quote reserves a unit or slot.
@@ -14,3 +14,5 @@ Planned LOC-04 flow. Preserve the existing demo request receipt; no payment, slo
 On changed PIN, zone pause, expired quote, unavailable item, no slot or capacity conflict, return a recoverable structured error with a refresh/change action. Retain cart lines, variant and tenure. Concurrent requests for the last slot must produce at most one hold. Idempotent submission/release/replay must not multiply holds, external reservations or charges.
 
 Legacy BullMQ/Celery demo handling must never claim new delivery events. No worker ownership changes occur in this feature without migration cutover approval. See [contracts](../architecture/location-serviceability-lld.md) and [migration constraints](../architecture/serviceability-database.md).
+
+The receipt shows a pending request, address PIN match, synthetic stock hold, delivery hold and payment status. The hold lasts up to 15 minutes and ends before the delivery window starts. The customer can cancel their own request. Cancellation and expiry restore inventory and capacity exactly once. Checkout activity releases due holds, and a local sweep can release due holds without checkout traffic. An accepted demo request has no real delivery schedule or collected payment.

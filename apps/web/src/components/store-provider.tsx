@@ -26,13 +26,15 @@ type Store = {
   deliveryCity: string;
   catalogueLocation: boolean;
   cataloguePin: string;
+  deliveryCheckout: boolean;
+  deliveryAdmin: boolean;
   setDeliveryLocation: (pin: string, city: string) => Promise<void>;
   session: Session;
   message: string;
   setPin: (pin: string) => void;
   saveLines: (lines: Line[]) => Promise<Cart>;
   refreshCart: () => Promise<void>;
-  requestQuote: (pin: string, signal: AbortSignal) => Promise<Quote>;
+  requestQuote: (pin: string, signal: AbortSignal, slotId?: string) => Promise<Quote>;
   signIn: (identity: string) => Promise<void>;
   signOut: () => Promise<void>;
   notify: (message: string) => void;
@@ -51,11 +53,15 @@ export function StoreProvider({
   children,
   initialSession,
   catalogueLocation = false,
+  deliveryCheckout = false,
+  deliveryAdmin = false,
   initialPreference = null,
 }: {
   children: React.ReactNode;
   initialSession: Session;
   catalogueLocation?: boolean;
+  deliveryCheckout?: boolean;
+  deliveryAdmin?: boolean;
   initialPreference?: components["schemas"]["Preference"] | null;
 }) {
   const initialPin = initialPreference?.selection?.pincode ?? "";
@@ -348,20 +354,24 @@ export function StoreProvider({
     }
   }
 
-  async function requestQuote(value: string, signal: AbortSignal) {
+  async function requestQuote(value: string, signal: AbortSignal, slotId?: string) {
     const state = current.current;
     const { cart, session, version, locationVersion, pin: previousPin } = state;
     if (cataloguePin && cataloguePin !== value)
       throw new Error("Confirm the new delivery PIN in the location selector before requesting a quote.");
     if (!state.ready || !cart?.lines.length)
       throw new Error("Add a piece to request a quote.");
+    if (deliveryCheckout && (!session || !cataloguePin || !slotId))
+      throw new Error("Sign in, confirm your delivery PIN and choose a window.");
     const quotedCart =
       session && !cart.ownerId ? await saveLines(cart.lines) : cart;
     signal.throwIfAborted();
-    const quote = await api<Quote>("quotes", {
+    const quote = await api<Quote>(deliveryCheckout ? "delivery/quotes" : "quotes", {
       method: "POST",
       signal,
-      body: JSON.stringify({ cartId: quotedCart.id, pin: value }),
+      body: JSON.stringify(deliveryCheckout
+        ? { cartId: quotedCart.id, pincode: value, slotId }
+        : { cartId: quotedCart.id, pin: value }),
     });
     signal.throwIfAborted();
     if (
@@ -411,6 +421,8 @@ export function StoreProvider({
         deliveryCity,
         catalogueLocation,
         cataloguePin,
+        deliveryCheckout,
+        deliveryAdmin,
         setDeliveryLocation,
         session,
         message,

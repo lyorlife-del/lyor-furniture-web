@@ -1,3 +1,5 @@
+import { CoverageWithdrawal } from "@/components/coverage-interest";
+
 export const metadata = { title: "Demo terms and policies" };
 export default function Policies() {
   return (
@@ -32,6 +34,8 @@ export default function Policies() {
           Live identity, KYC, privacy, commercial, warranty, cancellation,
           damage and refund policies remain disabled pending approval.
         </p>
+        {(process.env.LOCATION_INTEREST_ENABLED === "true" || process.env.LOCATION_INTEREST_WITHDRAWAL_ENABLED === "true")
+          && <CoverageWithdrawal />}
         <h3>Product imagery</h3>
         <p>
           Photographs are illustrative references sourced from Unsplash. The

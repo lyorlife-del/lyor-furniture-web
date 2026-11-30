@@ -22,7 +22,7 @@ async def get_db(request: Request):
             yield session
         except SQLAlchemyError:
             path = request.url.path
-            if (path == "/api/v1/location-preference" or path.startswith("/api/v1/serviceability/") or
+            if (path == "/api/v1/location-preference" or path.startswith(("/api/v1/serviceability/", "/api/v1/delivery/", "/api/v1/admin/serviceability")) or
                 ("deliveryPin" in request.query_params and (path == "/api/v1/catalog" or path.startswith("/api/v1/products/")))):
                 from app.services.serviceability import LocationError
                 raise LocationError("location_unavailable", "Location checks are temporarily unavailable. Please try again.") from None

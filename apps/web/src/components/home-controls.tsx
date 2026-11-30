@@ -230,7 +230,7 @@ function RentalCards({
                   }
                 />
               </Link>
-              {listing ? <WishlistButton href={href} name={name} /> : null}
+              {listing ? <WishlistButton href={href} name={name} image={photo} /> : null}
             </div>
             <h3>
               <Link href={target}>{name}</Link>

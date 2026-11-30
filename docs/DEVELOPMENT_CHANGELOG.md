@@ -128,3 +128,18 @@ Added opt-in current-location detection with manual fallback, explicit confirmat
 ## 2026-11-27 — LOC-02 accepted and LOC-03 locally verified
 
 Added an opt-in PIN-aware catalogue and detail view, server-backed guest and customer preferences with revision checks, cross-tab refresh, and availability warnings for retained cart items. Alembic adds one preference table. All 100 isolated Python tests, 15 legacy DB tests, 13 baseline browser journeys and 11 location journeys passed. Build, lint, type checks, unit tests and regenerated contracts passed. The rehearsal uses fictional product assignments. Live postal data, stock and rates remain pending. LOC-03 awaits acceptance before cart and checkout work. See the [phase evidence and rollback instructions](implementation/location-serviceability-plan.md#loc-03-catalogue--2026-11-27).
+
+## 2026-11-30 — LOC-03 accepted and LOC-04 locally verified
+
+Added an opt-in demo checkout with configured delivery windows, a versioned signed quote, final eligibility and inventory checks, and an owner-scoped pending request receipt. Acceptance creates a temporary local stock and capacity hold with a separate delivery outbox record. Cancellation and expiry release it exactly once. The 101-test Python rehearsal, 15-test legacy database suite and all 25 browser journeys passed. Build, lint, type checks, unit tests, contracts and documentation checks passed. The rehearsal uses synthetic data. Live integrations and production actions keep their separate gates. LOC-04 awaits acceptance before zone administration and expansion interest. See the [phase evidence and rollback instructions](implementation/location-serviceability-plan.md#loc-04-cart-and-checkout--2026-11-30).
+
+## 2026-11-30 — LOC-04 accepted and LOC-05 locally verified
+
+Added administrator-only delivery zones, effective PIN mappings, capacity controls and versioned audit history. Added optional email interest and consent withdrawal for synthetic data, with the feature switches off by default. All 102 isolated Python tests, 15 legacy database tests and 27 browser journeys passed. Build, lint, type checks, unit tests, both contract generators and documentation checks passed. Withdrawal remains available while signups are disabled. Live contact handling and notification delivery remain gated. LOC-05 awaits acceptance. See the [phase evidence and rollback instructions](implementation/location-serviceability-plan.md#loc-05-serviceability-administration-and-notify-me--2026-11-30).
+
+## 2026-11-30 — Figma navigation and LYOR logo
+
+- Added the supplied mark and LYOR wordmark to the shared header and footer. Implemented search suggestions, the catalogue-backed results list, the device-local wishlist page and count, and the Figma cart and demo account layouts. Moved How renting works above Trending furniture on the homepage.
+- Updated the PIN dialog while preserving the verified PIN lookup, confirmation, current-location and delivery-window behavior. Search uses the existing catalogue contract. This update has no backend or schema changes.
+- The build, lint, TypeScript, unit tests, contract generation and documentation checks passed. The isolated verification passed 102 Python tests, 28 Playwright tests and 15 legacy database tests. Desktop and mobile Chrome checks verified the supplied logo, search panel, wishlist and sign-in layout.
+- Production sign-in, OTP and payment remain outside this UI update. To roll back, revert the shared navigation and page components, their stylesheet and tests. Preserve existing device-local wishlist records.

@@ -6,10 +6,17 @@ from app.db.models import AuditLog, Cart, OrderIntent, OutboxEvent, Quote
 
 from .cart import CART_REFERENCE
 from .common import DEMO_COMPANY, VALIDATION, AppSettings, Db, IdempotencyKey, Owner, legacy_time, record, sqlstate
-from .contracts import CheckoutDto, OrderRecord, OrderResponse
-from .pricing import company_inventory, price_lines, quote_payload, request_hash, valid_signature
+from .contracts import AddressDto, CheckoutDto, OrderRecord, OrderResponse
+from .pricing import POLICY, company_inventory, price_lines, quote_payload, request_hash, valid_signature
 
 router = APIRouter(tags=["Orders"])
+
+
+def order_record(order: OrderIntent) -> dict:
+    data = record(order)
+    if order.delivery_state.startswith("demo_hold_"):
+        data["address"] = {field: order.address[field] for field in AddressDto.model_fields}
+    return data
 
 
 async def order_by_key(db: Db, owner: str, key: str):
@@ -24,7 +31,7 @@ async def check_quote(body: CheckoutDto, db: Db, owner: str, settings: AppSettin
         raise HTTPException(404, "Quote not found")
     if quote.expires_at <= legacy_time():
         raise HTTPException(409, "Quote expired. Refresh the quote and accept the new total.")
-    if quote.signature != body.signature or not valid_signature(
+    if quote.policy_version != POLICY or quote.signature != body.signature or not valid_signature(
         quote_payload(record(quote)), body.signature, settings.quote_secret.get_secret_value()
     ):
         raise HTTPException(409, "Quote could not be verified")
@@ -81,7 +88,7 @@ async def my_orders(db: Db, owner: Owner):
     orders = await db.scalars(select(OrderIntent).where(
         OrderIntent.owner_id == owner.id, OrderIntent.company_id == DEMO_COMPANY,
     ).order_by(OrderIntent.created_at.desc()))
-    return [record(order) for order in orders]
+    return [order_record(order) for order in orders]
 
 
 @router.get("/me/orders/{id}", operation_id="getMyOrder", response_model=OrderResponse)
@@ -91,4 +98,4 @@ async def my_order(id: str, db: Db, owner: Owner):
     ))
     if order is None:
         raise HTTPException(404, "Order not found")
-    return {**record(order), "demo": True}
+    return {**order_record(order), "demo": True}

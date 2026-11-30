@@ -8,11 +8,15 @@ import { Button } from "@lyor/ui";
 import { api, errorMessage } from "@/lib/api";
 import type { components } from "@lyor/api-contracts/fastapi";
 import { useStore } from "./store-provider";
+import { CoverageInterest } from "./coverage-interest";
 
 type PinResult = components["schemas"]["PinCheckResponse"];
 
-export function ManualLocationSelector({ currentLocation }: { currentLocation: boolean }) {
-  const { pin: legacyPin, deliveryCity, setDeliveryLocation, notify, catalogueLocation, cataloguePin } = useStore();
+export function ManualLocationSelector({ currentLocation, coverageInterest = false }: {
+  currentLocation: boolean;
+  coverageInterest?: boolean;
+}) {
+  const { pin: legacyPin, deliveryCity, setDeliveryLocation, notify, catalogueLocation, cataloguePin, deliveryCheckout } = useStore();
   const pin = catalogueLocation ? cataloguePin : legacyPin;
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
@@ -148,7 +152,7 @@ export function ManualLocationSelector({ currentLocation }: { currentLocation: b
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="dialog-content">
+        <Dialog.Content className="dialog-content storefront-location-dialog">
           <Dialog.Title>Delivery location</Dialog.Title>
           <Dialog.Description>
             Enter your PIN code to check delivery, then confirm your selection.
@@ -159,10 +163,13 @@ export function ManualLocationSelector({ currentLocation }: { currentLocation: b
           >
             <X size={20} />
           </Dialog.Close>
+          <div className="delivery-city"><small>Delivery area</small><strong>{pin ? deliveryCity : "Choose by PIN code"}</strong></div>
           <form onSubmit={check} noValidate aria-busy={busy}>
             <label htmlFor="delivery-pin">Delivery PIN</label>
             <input
               id="delivery-pin"
+              name="pincode"
+              placeholder="Enter 6-digit PIN code"
               disabled={saving}
               inputMode="numeric"
               autoComplete="postal-code"
@@ -250,9 +257,13 @@ export function ManualLocationSelector({ currentLocation }: { currentLocation: b
               </Link>
             </div>
           ) : null}
+          {coverageInterest && result?.demo && result.validity === "valid"
+            && ["outside_coverage", "mapping_inactive", "mapping_not_effective"].includes(result.reasonCode)
+            && <CoverageInterest key={result.pincode} pincode={result.pincode} />}
           <p id="pin-check-guidance" className="small-note">
-            Checking a PIN does not reserve stock or a delivery slot. {catalogueLocation
-              ? "Your selection updates the catalogue. Checkout uses the Noida demo."
+            Checking a PIN does not reserve stock or a delivery slot. {deliveryCheckout
+              ? "Your selection updates the catalogue and available demo delivery windows."
+              : catalogueLocation ? "Your selection updates the catalogue. Checkout uses the Noida demo."
               : "The catalogue and checkout currently remain the Noida demo."}
           </p>
         </Dialog.Content>

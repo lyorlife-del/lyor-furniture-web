@@ -48,9 +48,7 @@ async function handler(
     });
     return NextResponse.json(selected);
   }
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
   const identity = jar.get(demoCookie)?.value;
   const preference = path.join("/") === "location-preference";
   let guest = jar.get("lyor-location-guest")?.value;
@@ -68,6 +66,9 @@ async function handler(
   const key = request.headers.get("idempotency-key");
   if (key) headers["Idempotency-Key"] = key;
   try {
+    const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.text();
+    if (body || request.headers.has("content-type"))
+      headers["Content-Type"] = "application/json";
     const target =
       (process.env.API_URL ?? "http://127.0.0.1:4000/api/v1") +
       "/" +
@@ -76,9 +77,7 @@ async function handler(
     const response = await fetch(target, {
       method: request.method,
       headers,
-      body: ["GET", "HEAD"].includes(request.method)
-        ? undefined
-        : await request.text(),
+      body: body || undefined,
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(12000),

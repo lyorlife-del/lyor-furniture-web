@@ -89,7 +89,7 @@ export function HomeNavigation({ showBuy = false }: { showBuy?: boolean }) {
     >
       <div className="editorial-wrap editorial-nav-row">
         <Link href="/noida/rent" className="editorial-nav-rent">
-          Rent <span aria-hidden="true">⌄</span>
+          Rent Now
         </Link>
         {showBuy ? <Link href="/noida/buy">Buy</Link> : null}
         {nav.map(([label, index]) => (

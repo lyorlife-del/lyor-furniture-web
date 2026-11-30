@@ -8,15 +8,19 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@lyor/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useStore } from "./store-provider";
-import { HomeWishlist } from "./wishlist";
+import { WishlistLink } from "./wishlist";
 import { HomeNavigation } from "./home-navigation";
 import { ManualLocationSelector } from "./manual-location-selector";
+import { BrandLink } from "./brand-link";
+import { StoreSearch } from "./store-search";
 export function Header({
   databaseServiceability = false,
   currentLocation = false,
+  coverageInterest = false,
 }: {
   databaseServiceability?: boolean;
   currentLocation?: boolean;
+  coverageInterest?: boolean;
 }) {
   const { cart, cartState, pin, setPin, session, notify } = useStore(),
     pathname = usePathname();
@@ -76,12 +80,9 @@ export function Header({
         A little comfort, delivered. Explore furniture rentals in Noida.
       </div>
       <header className="editorial-header editorial-wrap">
-        <Link href="/" aria-label="LYOR home" className="editorial-brand">
-          <strong>LYOR</strong>
-          <span>Home, at your pace</span>
-        </Link>
+        <BrandLink />
         {databaseServiceability ? (
-          <ManualLocationSelector currentLocation={currentLocation} />
+          <ManualLocationSelector currentLocation={currentLocation} coverageInterest={coverageInterest} />
         ) : (
           <Dialog.Root open={open} onOpenChange={changeLocationOpen}>
             <Dialog.Trigger asChild>
@@ -95,7 +96,7 @@ export function Header({
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="dialog-overlay" />
-              <Dialog.Content className="dialog-content">
+              <Dialog.Content className="dialog-content storefront-location-dialog">
                 <Dialog.Title>Delivery location</Dialog.Title>
                 <Dialog.Description>
                   Check availability for your address in the Noida demo area.
@@ -114,6 +115,8 @@ export function Header({
                   <label htmlFor="delivery-pin">Delivery PIN</label>
                   <input
                     id="delivery-pin"
+                    name="pincode"
+                    autoComplete="postal-code"
                     inputMode="numeric"
                     pattern="[0-9]{6}"
                     maxLength={6}
@@ -148,28 +151,9 @@ export function Header({
             </Dialog.Portal>
           </Dialog.Root>
         )}
-        <form
-          action={pathname === "/noida/buy" ? "/noida/buy" : "/noida/rent"}
-          className="editorial-search"
-          role="search"
-        >
-          <button type="submit" aria-label="Search furniture">
-            <Image
-              src="/images/home/nav-search.svg"
-              width={22}
-              height={22}
-              alt=""
-              unoptimized
-            />
-          </button>
-          <input
-            name="q"
-            aria-label="Search furniture, appliances and more"
-            placeholder="Search furniture, appliances & more"
-          />
-        </form>
+        <StoreSearch key={pathname} mode={pathname.endsWith("/buy") ? "buy" : "rent"} />
         <div className="editorial-header-actions">
-          <HomeWishlist />
+          <WishlistLink />
           <Link
             href="/cart"
             className="editorial-header-icon"

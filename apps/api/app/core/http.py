@@ -7,6 +7,7 @@ class LegacyHttpLimits:
     def __init__(self, app):
         self.app = app
         self.windows = {}
+        self.interest_windows = {}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -26,6 +27,21 @@ class LegacyHttpLimits:
                 scope, receive, send
             )
             return
+        if scope["method"] == "POST" and scope["path"].rstrip("/") == "/api/v1/serviceability/interests":
+            if len(self.interest_windows) > 1000:
+                self.interest_windows = {ip: window for ip, window in self.interest_windows.items() if window[1] > now}
+            count, reset = self.interest_windows.get(host, (0, now))
+            if reset <= now:
+                count, reset = 0, now + 60
+            self.interest_windows[host] = (count + 1, reset)
+            if count >= 12:
+                await JSONResponse({
+                    "statusCode": 429, "error": "Too Many Requests", "code": "interest_throttled",
+                    "retryable": True, "message": "Please wait a minute before sending another interest request.",
+                }, 429, headers={"Cache-Control": "no-store", "Retry-After": str(max(1, int(reset - now) + 1))})(
+                    scope, receive, send,
+                )
+                return
         if scope["method"] in {"POST", "PUT", "PATCH"}:
             body = bytearray()
             while True:

@@ -1,15 +1,17 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@lyor/ui";
 import { useStore } from "@/components/store-provider";
 import { PriceSummary } from "@/components/price-summary";
 import { IdentityPicker } from "@/components/identity-picker";
+import { StorefrontIntro } from "@/components/storefront-pages";
 import { storeQuote, useCurrentQuote } from "@/lib/hooks";
 import { api, errorMessage } from "@/lib/api";
 import { DeliveryLocationButton } from "@/components/delivery-location-button";
+import { DeliveryWindowPicker } from "@/components/delivery-window-picker";
 import {
   money,
   rentalPrice,
@@ -23,6 +25,7 @@ export default function CartPage() {
     cartState,
     pin,
     cataloguePin,
+    deliveryCheckout,
     refreshCart,
     saveLines,
     session,
@@ -33,6 +36,10 @@ export default function CartPage() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const quoteRequest = useRef<AbortController | null>(null);
+  const scope = (session?.id ?? "") + ":" + cataloguePin;
+  const [window, setWindow] = useState({ scope, id: "" });
+  if (window.scope !== scope) setWindow({ scope, id: "" });
+  const slotId = window.scope === scope ? window.id : "";
   const [warning, setWarning] = useState<{ pin: string; cart: typeof cart; message: string } | null>(null);
   useEffect(() => {
     if (!cataloguePin || !cart?.lines.length) return;
@@ -47,7 +54,8 @@ export default function CartPage() {
     });
     return () => controller.abort();
   }, [cart, cataloguePin]);
-  const validQuote = useCurrentQuote(cart, session, pin);
+  const quote = useCurrentQuote(cart, session, pin);
+  const validQuote = quote && Boolean(quote.delivery) === deliveryCheckout ? quote : null;
   const products = new Map(
     cart?.products?.map((product) => [product.id, product]),
   );
@@ -87,7 +95,7 @@ export default function CartPage() {
     setError("");
     storeQuote(null);
     try {
-      await requestQuote(input || pin, controller.signal);
+      await requestQuote(deliveryCheckout ? cataloguePin : input || pin, controller.signal, slotId);
     } catch (e) {
       if (!controller.signal.aborted) setError(errorMessage(e));
     } finally {
@@ -96,15 +104,14 @@ export default function CartPage() {
     }
   }
   return (
-    <section className="section-wrap page-space">
-      <div className="page-heading">
-        <p className="eyebrow">A LITTLE CLOSER TO HOME</p>
-        <h1>Your space, taking shape.</h1>
-      </div>
+    <section className="section-wrap storefront-page">
+      <StorefrontIntro title="Your rental cart" description="A considered home starts with a few good pieces." />
+      {cart?.lines.length ? (
       <div className="demo-callout">
         Local demo · Prices, availability and taxes are synthetic. No real
         reservation or payment is made.
       </div>
+      ) : null}
       {cartState.status === "loading" ? (
         <div className="panel" role="status">
           Loading your cart…
@@ -117,14 +124,19 @@ export default function CartPage() {
           </Button>
         </div>
       ) : !cart?.lines.length ? (
-        <div className="panel text-center">
-          <ShoppingBag className="mx-auto mb-4" size={38} />
-          <h2>A little room for inspiration.</h2>
-          <p>Your cart is empty. Find a piece that feels like you.</p>
-          <Button asChild className="mt-4">
-            <Link href="/noida/rent">Explore the collection</Link>
-          </Button>
-        </div>
+        <>
+          <div className="storefront-empty">
+            <h2>Items in your cart <strong>0</strong></h2>
+            <p>Your cart is empty. Browse furniture and appliances and choose a rental plan.</p>
+            <p>Monthly rates and indicative deposits are shown on each product page.</p>
+            <Button asChild><Link href="/noida/rent">Continue renting <span aria-hidden="true">→</span></Link></Button>
+          </div>
+          <div className="storefront-cart-note">
+            <h2>A little clarity, before you rent.</h2>
+            <p>Local demo requests use synthetic prices and availability. Checkout does not collect payment.</p>
+            <Link href="/account/orders" className="text-link">My Account</Link>
+          </div>
+        </>
       ) : (
         <div className="two-column">
           <div className="panel cart-lines">
@@ -249,22 +261,47 @@ export default function CartPage() {
           <aside className="panel sticky-summary">
             <h2>The complete picture.</h2>
             <form onSubmit={submitQuote}>
-              <label htmlFor="cart-pin">Delivery PIN</label>
-              <input
-                id="cart-pin"
-                placeholder={pin || "Try 201304"}
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={input}
-                disabled={busy}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  storeQuote(null);
-                }}
-                required={!pin}
-              />
-              <Button className="quote-button" disabled={busy}>
+              {deliveryCheckout ? (
+                <>
+                  <DeliveryLocationButton />
+                  {!session ? (
+                    <p>Choose a demo customer to continue.</p>
+                  ) : !cataloguePin ? (
+                    <p>Confirm your delivery PIN to see available windows.</p>
+                  ) : (
+                    <DeliveryWindowPicker
+                      key={session.id + cataloguePin}
+                      pin={cataloguePin}
+                      selected={slotId}
+                      disabled={busy}
+                      onChange={(id) => {
+                        setWindow({ scope, id });
+                        storeQuote(null);
+                        setError("");
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <>
+                  <label htmlFor="cart-pin">Delivery PIN</label>
+                  <input
+                    id="cart-pin"
+                    placeholder={pin || "Try 201304"}
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={input}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      storeQuote(null);
+                    }}
+                    required={!pin}
+                  />
+                </>
+              )}
+              <Button className="quote-button" disabled={busy || (deliveryCheckout && !slotId)}>
                 {busy ? "Checking your cart…" : "Get a server quote"}
               </Button>
             </form>

@@ -72,6 +72,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/serviceability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard */
+        get: operations["readServiceabilityAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Membership */
+        put: operations["createServiceabilityMembership"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/memberships/{membership_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Membership */
+        patch: operations["updateServiceabilityMembership"];
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Slot */
+        put: operations["createServiceabilitySlot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/slots/{slot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Slot */
+        patch: operations["updateServiceabilitySlot"];
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Zone */
+        put: operations["createServiceabilityZone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/serviceability/zones/{zone_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Zone */
+        patch: operations["updateServiceabilityZone"];
+        trace?: never;
+    };
     "/api/v1/b2b/enquiries": {
         parameters: {
             query?: never;
@@ -168,6 +287,74 @@ export interface paths {
         get: operations["listCities"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Delivery Quote */
+        post: operations["createDeliveryQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Request */
+        post: operations["submitDeliveryRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/requests/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Request */
+        get: operations["getDeliveryRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/requests/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Request */
+        post: operations["cancelDeliveryRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -362,6 +549,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/serviceability/interests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Interest */
+        post: operations["saveExpansionInterest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/serviceability/interests/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Interests */
+        get: operations["listMyExpansionInterests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/serviceability/interests/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdrawExpansionInterest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/serviceability/pincode": {
         parameters: {
             query?: never;
@@ -413,10 +651,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/serviceability/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Slots */
+        get: operations["listDeliverySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Acknowledgement */
+        Acknowledgement: {
+            /**
+             * Received
+             * @default true
+             * @constant
+             */
+            received: true;
+        };
         /** AddressDto */
         AddressDto: {
             /** Name */
@@ -427,6 +691,15 @@ export interface components {
             pin: string;
             /** Street */
             street: string;
+        };
+        /** AdminDeliveryCity */
+        AdminDeliveryCity: {
+            /** Coverage Scope */
+            coverage_scope: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** AdminProductResponse */
         AdminProductResponse: {
@@ -501,6 +774,29 @@ export interface components {
             /** Totalpaise */
             totalPaise: number;
         };
+        /** Capacity */
+        Capacity: {
+            /** Capacity */
+            capacity: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Id */
+            id: string;
+            /** Open */
+            open: boolean;
+            /** Reserved */
+            reserved: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Zone Id */
+            zone_id: string;
+        };
         /** CartAvailability */
         CartAvailability: {
             /** Message */
@@ -569,6 +865,24 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ChangeLog */
+        ChangeLog: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
         /** CheckoutDto */
         CheckoutDto: {
             address: components["schemas"]["AddressDto"];
@@ -610,6 +924,120 @@ export interface components {
             latitude: number;
             /** Longitude */
             longitude: number;
+        };
+        /** Dashboard */
+        Dashboard: {
+            /** Cities */
+            cities: components["schemas"]["AdminDeliveryCity"][];
+            decision: components["schemas"]["PinCheckResponse"] | null;
+            /** Memberships */
+            memberships: components["schemas"]["Membership"][];
+            /** Recentchanges */
+            recentChanges: components["schemas"]["ChangeLog"][];
+            /** Reference */
+            reference: string;
+            /** Revision */
+            revision: number;
+            /** Slots */
+            slots: components["schemas"]["Capacity"][];
+            /** Synthetic */
+            synthetic: boolean;
+            /** Zones */
+            zones: components["schemas"]["Zone"][];
+        };
+        /** DeliveryAddress */
+        DeliveryAddress: {
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @constant
+             */
+            country: "IN";
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Pin */
+            pin: string;
+            /** State */
+            state: string;
+            /** Street */
+            street: string;
+        };
+        /** DeliveryContext */
+        DeliveryContext: {
+            /** City */
+            city: string;
+            /** Cityid */
+            cityId: string;
+            /** Configurationversion */
+            configurationVersion: number;
+            /**
+             * Country
+             * @default IN
+             * @constant
+             */
+            country: "IN";
+            /** Preferencerevision */
+            preferenceRevision: number;
+            /** Slotrevision */
+            slotRevision: number;
+            /** State */
+            state: string;
+            window: components["schemas"]["Window"];
+            /** Zoneid */
+            zoneId: string;
+        };
+        /** DeliveryQuote */
+        DeliveryQuote: {
+            breakdown: components["schemas"]["BreakdownResponse"];
+            /** Cartid */
+            cartId: string;
+            /** Cartrevision */
+            cartRevision: number;
+            /** City */
+            city: string;
+            /** Createdat */
+            createdAt: string;
+            delivery: components["schemas"]["DeliveryContext"];
+            /** Demo */
+            demo: boolean;
+            /** Expiresat */
+            expiresAt: string;
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["PricedLineResponse"][];
+            /** Ownerid */
+            ownerId: string | null;
+            /** Pin */
+            pin: string;
+            /** Policyversion */
+            policyVersion: string;
+            /** Signature */
+            signature: string;
+        };
+        /** DeliveryQuoteInput */
+        DeliveryQuoteInput: {
+            /** Cartid */
+            cartId: string;
+            /** Pincode */
+            pincode: string;
+            /** Slotid */
+            slotId: string;
+        };
+        /** DeliveryRequest */
+        DeliveryRequest: {
+            address: components["schemas"]["DeliveryAddress"];
+            /** Consent */
+            consent: boolean;
+            /** Quoteid */
+            quoteId: string;
+            /** Signature */
+            signature: string;
+            /** Slotid */
+            slotId: string;
         };
         /** DeliveryZone */
         DeliveryZone: {
@@ -683,6 +1111,44 @@ export interface components {
              */
             status: "ok";
         };
+        /** Interest */
+        Interest: {
+            /**
+             * Channel
+             * @constant
+             */
+            channel: "email";
+            /** Consent */
+            consent: boolean;
+            /**
+             * Consentversion
+             * @constant
+             */
+            consentVersion: "coverage-email-v1";
+            /** Email */
+            email: string;
+            /** Pincode */
+            pincode: string;
+            /** Withdrawalcode */
+            withdrawalCode: string;
+        };
+        /** InterestRecord */
+        InterestRecord: {
+            /**
+             * Channel
+             * @constant
+             */
+            channel: "email";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Pincode */
+            pincode: string;
+            /** Requestkey */
+            requestKey: string;
+        };
         /** LineDto */
         LineDto: {
             /**
@@ -701,6 +1167,44 @@ export interface components {
             tenure: 3 | 6 | 12;
             /** Variantid */
             variantId: string;
+        };
+        /** Membership */
+        Membership: {
+            /** Active */
+            active: boolean;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Effective Until */
+            effective_until: string | null;
+            /** Id */
+            id: string;
+            /** Pincode */
+            pincode: string;
+            /** Zone Id */
+            zone_id: string;
+        };
+        /** MembershipChange */
+        MembershipChange: {
+            /** Active */
+            active: boolean;
+            /**
+             * Effectivefrom
+             * Format: date-time
+             */
+            effectiveFrom: string;
+            /** Effectiveuntil */
+            effectiveUntil?: string | null;
+            /** Expectedrevision */
+            expectedRevision: number;
+            /** Pincode */
+            pincode: string;
+            /** Reason */
+            reason: string;
+            /** Zoneid */
+            zoneId: string;
         };
         /** OrderRecord */
         OrderRecord: {
@@ -998,6 +1502,37 @@ export interface components {
              */
             status: "ready";
         };
+        /** Receipt */
+        Receipt: {
+            /**
+             * Addressstate
+             * @default postal_match_only
+             * @constant
+             */
+            addressState: "postal_match_only";
+            /** Deliverystate */
+            deliveryState: string;
+            /**
+             * Demo
+             * @default true
+             * @constant
+             */
+            demo: true;
+            /**
+             * Holdexpiresat
+             * Format: date-time
+             */
+            holdExpiresAt: string;
+            /** Id */
+            id: string;
+            /** Orderstate */
+            orderState: string;
+            /** Paymentstate */
+            paymentState: string;
+            /** Stockstate */
+            stockState: string;
+            window: components["schemas"]["Window"];
+        };
         /** ResolvedLocation */
         ResolvedLocation: {
             /**
@@ -1011,6 +1546,13 @@ export interface components {
              */
             resolutionStatus: "approximate";
             serviceability: components["schemas"]["PinCheckResponse"];
+        };
+        /** Revision */
+        Revision: {
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
         };
         /** SavedCartResponse */
         SavedCartResponse: {
@@ -1055,6 +1597,29 @@ export interface components {
             /** Units */
             units: number;
         };
+        /** SlotChange */
+        SlotChange: {
+            /** Capacity */
+            capacity: number;
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /** Expectedrevision */
+            expectedRevision: number;
+            /** Open */
+            open: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+            /** Zoneid */
+            zoneId: string;
+        };
         /** VariantResponse */
         VariantResponse: {
             /** Id */
@@ -1063,6 +1628,75 @@ export interface components {
             monthlyDeltaPaise: number;
             /** Name */
             name: string;
+        };
+        /** Window */
+        Window: {
+            /** Endsat */
+            endsAt: string;
+            /** Id */
+            id: string;
+            /** Startsat */
+            startsAt: string;
+        };
+        /** Windows */
+        Windows: {
+            /**
+             * Demo
+             * @default true
+             * @constant
+             */
+            demo: true;
+            /** Items */
+            items: components["schemas"]["Window"][];
+            /** Reasoncode */
+            reasonCode: string | null;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             * @constant
+             */
+            timezone: "Asia/Kolkata";
+        };
+        /** Withdrawal */
+        Withdrawal: {
+            /** Requestkey */
+            requestKey?: string | null;
+            /** Withdrawalcode */
+            withdrawalCode?: string | null;
+        };
+        /** Zone */
+        Zone: {
+            /** Active */
+            active: boolean;
+            /** City Id */
+            city_id: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Operational Status
+             * @enum {string}
+             */
+            operational_status: "open" | "paused" | "closed";
+        };
+        /** ZoneChange */
+        ZoneChange: {
+            /** Active */
+            active: boolean;
+            /** Cityid */
+            cityId: string;
+            /** Expectedrevision */
+            expectedRevision: number;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paused" | "closed";
         };
     };
     responses: never;
@@ -1193,6 +1827,436 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readServiceabilityAdmin: {
+        parameters: {
+            query?: {
+                pincode?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    createServiceabilityMembership: {
+        parameters: {
+            query?: {
+                membership_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    updateServiceabilityMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership_id: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    createServiceabilitySlot: {
+        parameters: {
+            query?: {
+                slot_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    updateServiceabilitySlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot_id: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    createServiceabilityZone: {
+        parameters: {
+            query?: {
+                zone_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    updateServiceabilityZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
                 };
             };
         };
@@ -1369,6 +2433,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityResponse"][];
+                };
+            };
+        };
+    };
+    createDeliveryQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryQuote"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    submitDeliveryRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    getDeliveryRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    cancelDeliveryRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
                 };
             };
         };
@@ -1729,6 +2995,184 @@ export interface operations {
             };
         };
     };
+    saveExpansionInterest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Interest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledgement"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    listMyExpansionInterests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterestRecord"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    withdrawExpansionInterest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Withdrawal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledgement"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
     missingDeliveryPincode: {
         parameters: {
             query?: never;
@@ -1849,6 +3293,57 @@ export interface operations {
             };
             /** @description Gateway Timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+        };
+    };
+    listDeliverySlots: {
+        parameters: {
+            query: {
+                pincode: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Windows"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCheckError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

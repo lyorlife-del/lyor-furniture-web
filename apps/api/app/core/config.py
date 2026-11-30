@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     quote_secret: SecretStr = Field(min_length=32)
     serviceability_mode: Literal["disabled", "demo", "reference"] = "disabled"
     serviceability_company_id: str = Field(default="lyor-demo", min_length=1, max_length=80)
+    delivery_checkout_enabled: bool = False
+    serviceability_admin_enabled: bool = False
+    expansion_interest_enabled: bool = False
+    expansion_interest_secret: SecretStr | None = Field(default=None, min_length=32)
     geocoding_provider: Literal["disabled", "mock", "google"] = "disabled"
     geocoding_live_enabled: bool = False
     google_geocoding_api_key: SecretStr | None = None

@@ -4,6 +4,7 @@ import { Button } from "@lyor/ui";
 import { IdentityPicker } from "@/components/identity-picker";
 import { useStore } from "@/components/store-provider";
 import { api, errorMessage } from "@/lib/api";
+import { DeliveryAdmin } from "@/components/delivery-admin";
 type Listing = {
   id: string;
   name: string;
@@ -19,7 +20,7 @@ type Event = {
   lastError: string | null;
 };
 export default function Admin() {
-  const { session } = useStore();
+  const { session, deliveryAdmin } = useStore();
   const staff = session && ["catalog", "admin"].includes(session.role);
   return (
     <section className="section-wrap page-space">
@@ -39,6 +40,7 @@ export default function Admin() {
           enforced by the API.
         </p>
       )}
+      {session?.role === "admin" && deliveryAdmin && <DeliveryAdmin key={session.id} />}
     </section>
   );
 }

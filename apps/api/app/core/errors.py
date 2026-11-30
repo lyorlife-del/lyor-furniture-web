@@ -39,6 +39,14 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path.startswith(("/api/v1/serviceability/interests", "/api/v1/admin/serviceability")):
+            return JSONResponse({"statusCode": 400, "error": "Bad Request", "code": "invalid_serviceability_input",
+                                 "retryable": False, "message": "Check the required fields and try again."},
+                                status_code=400, headers={"Cache-Control": "no-store"})
+        if request.url.path.startswith("/api/v1/delivery/") or request.url.path == "/api/v1/serviceability/slots":
+            return JSONResponse({"statusCode": 400, "error": "Bad Request", "code": "invalid_delivery_input",
+                                 "retryable": False, "message": "Check the required delivery details and try again."},
+                                status_code=400, headers={"Cache-Control": "no-store"})
         if request.url.path == "/api/v1/serviceability/resolve-location":
             return JSONResponse({"statusCode": 400, "error": "Bad Request", "code": "invalid_coordinates",
                                  "retryable": False, "message": "Enter valid location coordinates."},

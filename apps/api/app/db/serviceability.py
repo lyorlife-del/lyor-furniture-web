@@ -4,7 +4,9 @@ from sqlalchemy import (
     Boolean, CheckConstraint, Column, ForeignKey, ForeignKeyConstraint, Index,
     Integer, MetaData, Table, Text, UniqueConstraint, text,
 )
-from sqlalchemy.dialects.postgresql import TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+
+from app.db.models import OrderIntent, Quote
 
 metadata = MetaData(naming_convention={"pk": "%(table_name)s_pkey"})
 
@@ -96,3 +98,54 @@ audit = Table(
     Column("created_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")),
 )
 Index("serviceability_audit_time", audit.c.created_at)
+
+slots = Table(
+    "delivery_slots", metadata,
+    Column("id", Text, primary_key=True), Column("company_id", Text, nullable=False),
+    Column("zone_id", Text, nullable=False), Column("starts_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("ends_at", TIMESTAMP(timezone=True), nullable=False), Column("capacity", Integer, nullable=False),
+    Column("reserved", Integer, nullable=False, server_default=text("0")),
+    Column("open", Boolean, nullable=False), Column("revision", Integer, nullable=False),
+    ForeignKeyConstraint(["zone_id", "company_id"], [zones.c.id, zones.c.company_id], ondelete="RESTRICT"),
+    CheckConstraint("ends_at > starts_at AND reserved >= 0 AND reserved <= capacity AND revision > 0", name="delivery_slot_bounds"),
+    UniqueConstraint("company_id", "zone_id", "starts_at", "ends_at", name="delivery_slot_window"),
+)
+delivery_context = Table(
+    "delivery_quote_context", metadata,
+    Column("quote_id", Text, ForeignKey(Quote.__table__.c.id), primary_key=True),
+    Column("slot_id", Text, ForeignKey(slots.c.id), nullable=False),
+    Column("context", JSONB, nullable=False),
+)
+holds = Table(
+    "delivery_holds", metadata,
+    Column("order_id", Text, ForeignKey(OrderIntent.__table__.c.id), primary_key=True),
+    Column("slot_id", Text, ForeignKey(slots.c.id), nullable=False),
+    Column("expires_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("state", Text, nullable=False),
+    CheckConstraint("state IN ('held','cancelled','expired')", name="delivery_hold_state"),
+)
+Index("delivery_hold_expiry", holds.c.state, holds.c.expires_at)
+delivery_events = Table(
+    "delivery_request_outbox", metadata,
+    Column("order_id", Text, ForeignKey(holds.c.order_id), primary_key=True),
+    Column("event_type", Text, primary_key=True),
+    Column("created_at", TIMESTAMP(timezone=True), server_default=text("CURRENT_TIMESTAMP"), nullable=False),
+)
+
+interests = Table(
+    "expansion_interests", metadata,
+    Column("id", Text, primary_key=True), Column("company_id", Text, nullable=False),
+    Column("pincode", Text, nullable=False), Column("contact_key", Text, nullable=False),
+    Column("email", Text), Column("owner_id", Text),
+    Column("token_hash", Text, nullable=False), Column("request_key", Text, nullable=False),
+    Column("channel", Text, nullable=False), Column("consent_version", Text, nullable=False),
+    Column("created_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("withdrawn_at", TIMESTAMP(timezone=True)),
+    UniqueConstraint("company_id", "token_hash", name="interest_token_key"),
+    UniqueConstraint("company_id", "owner_id", "request_key", name="interest_owner_request_key",
+                     postgresql_nulls_not_distinct=True),
+    CheckConstraint("pincode ~ '^[1-9][0-9]{5}$' AND channel = 'email'", name="interest_format"),
+    CheckConstraint("(withdrawn_at IS NULL) = (email IS NOT NULL)", name="interest_withdrawal_state"),
+)
+Index("interest_active_contact", interests.c.company_id, interests.c.pincode, interests.c.contact_key,
+      unique=True, postgresql_where=interests.c.withdrawn_at.is_(None))

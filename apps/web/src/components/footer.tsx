@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BrandLink } from "./brand-link";
 
 const footerLinks = [
   [
@@ -31,6 +35,19 @@ const footerLinks = [
 ] as const;
 
 export function Footer() {
+  const pathname = usePathname();
+  if (["/wishlist", "/search", "/cart", "/account/orders"].includes(pathname))
+    return (
+      <footer className="section-wrap storefront-footer">
+        <div>
+          <BrandLink footer />
+          <p>Furniture and everyday essentials, on rent.</p>
+        </div>
+        <Link href="/" className="editorial-button">
+          Back to Home
+        </Link>
+      </footer>
+    );
   return (
     <footer className="editorial-footer">
       <div className="editorial-wrap">
@@ -42,9 +59,7 @@ export function Footer() {
         </div>
         <div className="editorial-footer-grid">
           <div>
-            <Link href="/" className="editorial-footer-brand">
-              LYOR
-            </Link>
+            <BrandLink footer />
             <p>
               Furniture and everyday essentials, <br />
               for wherever life takes you.

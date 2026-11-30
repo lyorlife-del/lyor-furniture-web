@@ -9,9 +9,9 @@ Started 2026-11-27. This is the active LOC record. LOC gates are separate from F
 | LOC-00 Audit and architecture | Accepted 2026-11-27 | Repository findings, HLD/LLD, additive data design, provider terms/pricing review, flows, rollout/rollback and baseline check results |
 | LOC-01 Manual PIN validation | Accepted 2026-11-27, live source pending | Database-backed manual eligibility, reviewed-source import, synthetic fixture, UI confirmation and isolated migration evidence below |
 | LOC-02 Current location | Accepted 2026-11-27 on local evidence | One-shot detection, provider abstraction, independent PIN check, correction, shared quota controls and failure tests. Approved live staging smoke pending |
-| LOC-03 Catalogue | Locally verified, awaiting acceptance | Persistent confirmed preference, configured cities, optional PIN-aware catalogue/detail queries, stale-response rejection, quote invalidation and cart warnings |
-| LOC-04 Cart and checkout | Pending LOC-03 acceptance | Versioned delivery quote/request context, address checks, capacity holds and idempotent lifecycle, fresh transaction checks; stock/slot conflict, stale quote, pause race, duplicate submission/release and external uncertainty tests |
-| LOC-05 Admin and expansion interest | Pending LOC-04 acceptance | Authorized zone/membership/effective-date/pause/capacity controls, optimistic revision/audit, explicit notification consent and opt-out; no unsolicited sends |
+| LOC-03 Catalogue | Accepted 2026-11-30 | Persistent confirmed preference, configured cities, optional PIN-aware catalogue/detail queries, stale-response rejection, quote invalidation and cart warnings |
+| LOC-04 Cart and checkout | Accepted 2026-11-30 | Versioned delivery quote/request context, address checks, capacity holds and idempotent lifecycle, fresh transaction checks, and isolated conflict and release tests |
+| LOC-05 Admin and expansion interest | Locally verified, awaiting acceptance | Authorized zone/membership/effective-date/pause/capacity controls, optimistic revision/audit, explicit notification consent and opt-out |
 | LOC-06 Production readiness | Pending LOC-05 acceptance and release dependencies | Full API/browser/DB/contract tests, approved live-provider smoke, performance/load and security evidence, operational quotas/costs, staging/rollback rehearsal. Production changes and deployment require separate approval |
 
 ## Design records
@@ -200,3 +200,64 @@ Run `node tests/parity/loc01-verification.mjs` from the repository root in Power
 The initial browser run passed the 13 baseline cases and 7 of 11 location cases. The shared proxy reached its existing 180/minute API limit across the consecutive suites, and the initial variant test targeted a product with one finish. The harness now waits for the next rate-limit window between suites and supplies a multi-finish fixture in its isolated web database. A product-page JSX lint error was corrected. Existing Vite, Starlette test-client and Next.js image warnings remain.
 
 Enable locally with `LOCATION_CATALOGUE_ENABLED=true` alongside the database-backed location dialog and migrated demo API. Roll back the web behavior by setting this flag to false and restarting the web process. Retain populated preferences on application rollback. Live postal data, verified warehouse-to-zone stock, rental rates and live geocoding smoke remain outstanding. This gate covers synthetic catalogue behavior only. LOC-04 awaits acceptance.
+
+## LOC-04 cart and checkout · 2026-11-30
+
+The user accepted LOC-03. A signed-in demo customer now confirms a PIN, selects a configured window, and obtains a versioned quote. Final submission checks address PIN, country, city and state against signed postal context, then checks preference revision, zone, cart revision, quote expiry, prices and inventory in a serializable transaction. The new request, local stock and capacity hold, audit and outbox commit together. The pending receipt shows each status separately. Physical address verification, live Odoo reservation, payment collection and external fulfilment remain gated.
+
+The web path requires `LOCATION_CHECKOUT_ENABLED=true` together with the existing serviceability and catalogue flags. FastAPI requires `LYOR_DELIVERY_CHECKOUT_ENABLED=true`, demo mode and the local demo company. Both new flags default to false. The isolated rehearsal seeds one Noida window with capacity one. Delhi PIN `110024` is serviceable in the synthetic reference and has no configured window.
+
+From the repository root in PowerShell, run the full isolated rehearsal:
+
+```powershell
+node tests/parity/loc01-verification.mjs
+```
+
+The initial backend rehearsal passed 100 existing Python cases and skipped the new case before its dedicated database was wired in. The first full run then passed the 100 existing cases and found a cancellation status flush defect in the new concurrency scenario. Cancellation now flushes the released order state before refreshing it.
+
+The next run passed 11 feature browser cases and reached a successful delivery submission in the new checkout journey. Receipt rendering failed because the legacy order-history response rejected the extra postal fields. The response now projects its existing address shape while the stored request retains the complete validated address. The Python integration test now covers both account history and individual order responses for a delivery request.
+
+The next browser run loaded order history and the pending receipt, then hit the shared loopback API limit while fetching the requested window. The rehearsal now starts a fresh temporary API process before each browser group. It uses the same disposable database and the normal application request limit. Address the shared ingress peer limit as part of staging load verification.
+
+The split rehearsal displayed the requested window and exposed an empty-body proxy error on cancellation. The storefront proxy now omits its default JSON content type for bodyless calls unless supplied by the caller.
+
+| Check | Actual result |
+| --- | --- |
+| Final isolated Python suite | 101 passed, zero skipped in 5.90 s, run 1796017541723. Tests covered last-window races, owner and signature checks, address mismatch, stale quote and slot revisions, zone pause, isolated outbox, replay, inventory shortfall, rollback after staged writes, and single cancellation and expiry release |
+| Legacy DB, default unit and workspace checks | All 15 API DB tests passed. Default unit run returned 8 API passes, 7 database skips and 2 web passes. Build, type checks, lint, legacy and candidate contract generation passed |
+| Migration and maintenance | Fresh and restored upgrades preserved all eight legacy tables and records, metadata drift check passed, empty rollback and re-upgrade passed. A populated downgrade failed as expected and the test database remained at checkout head. The local expiry command returned zero after the integration test had released the due hold |
+| Baseline browser | 13 passed in 18.7 s. Twelve opt-in cases were skipped in baseline mode and run separately in the enabled preview |
+| Enabled browser | 11 location journeys passed in 16.3 s. The checkout journey passed in 3.3 s, including serviceable PIN with no windows, a valid window, signed quote, receipt with separate unpaid and held statuses, and customer cancellation |
+| Documentation and whitespace | 199 Markdown documents, 20 flows and 109 step documents verified. Local links and whitespace checks passed |
+
+The existing Vite, Starlette test-client and Next.js image warnings remain. The verification uses local synthetic stock and capacity. Live-provider verification, live stock, physical address, payment and external fulfilment remain pending.
+
+Pending holds expire after 15 minutes or when the window starts, whichever comes first. Checkout and receipt activity clean up due holds in bounded batches. For a quiet isolated environment, run the one-shot sweep from `apps/api` with that local database's existing FastAPI environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.services.delivery_holds
+```
+
+The sweep can run while checkout is disabled and is restricted to the existing local database targets. A periodically scheduled sweep and a live outbox consumer remain release work. To roll back, disable the storefront checkout path, allow any required customer cancellations while the checkout API is still enabled, disable the API flag and run the sweep once remaining holds expire. Retain the additive tables. Populated checkout tables block downgrade.
+
+## LOC-05 serviceability administration and Notify Me · 2026-11-30
+
+The user accepted LOC-04. The existing admin page now includes an opt-in Delivery operations section. Administrators can inspect PIN decisions and capacity, create zones in approved cities, pause or disable zones, manage effective PIN mappings and edit delivery windows. Saves require a reason and expected configuration revision. Conflicts require review of refreshed settings. The postal source still determines which PIN can map to each city. Pausing a zone blocks new eligibility decisions and holds while preserving existing holds for their ordinary lifecycle.
+
+Notify Me appears for a verified synthetic PIN outside active coverage and uses explicit email consent. The browser gives the customer a withdrawal code. The Policies page accepts that code and lets signed-in demo customers withdraw their own requests. The API stores the withdrawal code's hash, limits registrations to 12 per API peer per minute, deduplicates by scoped request key and active PIN/contact, and returns a generic receipt. A withdrawal clears the fictional email. No notification is sent in this phase.
+
+The web switches are `LOCATION_ADMIN_ENABLED` and `LOCATION_INTEREST_ENABLED`. The API switches are `LYOR_SERVICEABILITY_ADMIN_ENABLED` and `LYOR_EXPANSION_INTEREST_ENABLED`. All four default to false. Demo interest registration requires a separate stable `LYOR_EXPANSION_INTEREST_SECRET` of at least 32 characters. During rollback, disable registration and keep `LOCATION_INTEREST_WITHDRAWAL_ENABLED=true` on the web process to preserve withdrawal access. Retain the populated consent records. Live sending and contact protection are separate release work.
+
+Run `node tests/parity/loc01-verification.mjs` from the repository root in PowerShell to reproduce the isolated rehearsal. The serviceability admin and interest cases run against a dedicated PostgreSQL copy and the browser groups each use a temporary API process.
+
+| Check | Actual result |
+| --- | --- |
+| Isolated Python suite, run 1796018856677 | 102 passed, zero skipped in 6.71 s. Verified unauthorized and staff access denial, scoped reads, revision conflicts, concurrent effective mapping changes, rejected unsupported PINs, capacity hold protection, audit details, explicit consent, duplicate responses, throttling and withdrawal ownership |
+| Browser | 13 baseline, 11 location, one checkout and two LOC-05 journeys passed. The new journeys verified zone pause and audit display, guest signup and code-based withdrawal |
+| Alembic | Fresh and restored upgrades preserved legacy schema and rows. Empty downgrade/re-upgrade and metadata drift checks passed |
+| Workspace checks | Build, lint, type checks, unit tests and both contract generators passed. Default unit tests returned 8 API passes and 7 isolated DB skips, plus 2 web passes |
+| Legacy database | All 15 tests passed on an isolated database |
+| Final backend rerun, run 1796019171121 | 102 passed, zero skipped in 6.80 s. Verified owner and guest withdrawal with registration disabled, and populated consent downgrade rejected in the rehearsal. Earlier standalone guard attempts could not connect during database startup or shutdown |
+| Documentation and whitespace | 199 Markdown documents, 20 flows, 109 step documents, local links and whitespace checks passed |
+
+Only fictional contacts and synthetic postal records were exercised. Existing test-run warnings remain. Production identity, reviewed postal data, ingress limits, live contact protection and retention, and the approved notification provider remain release dependencies.

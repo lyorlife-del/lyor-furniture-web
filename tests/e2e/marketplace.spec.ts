@@ -47,13 +47,22 @@ test("editorial home loads and connects carousel, wishlist and rental tenure", a
     )
     .toBe(true);
   await page.getByRole("button", { name: "Save Mira three-seat sofa" }).click();
-  await page.getByRole("button", { name: "Wishlist", exact: true }).click();
+  const wishlist = page.getByRole("link", { name: "Wishlist", exact: true });
+  await expect(wishlist).toContainText("1");
+  await wishlist.click();
+  await expect(page).toHaveURL(/\/wishlist$/);
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("link", { name: "Mira three-seat sofa" }),
+    page.getByRole("heading", { name: "Mira three-seat sofa" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close wishlist" }).click();
+  await page.reload();
+  await expect(page.getByText("Saved items 1")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Remove Mira three-seat sofa from wishlist" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /A little inspiration/ }),
+  ).toBeVisible();
+  await page.goto("/");
   await mkdir(".data/screenshots", { recursive: true });
   await page.evaluate(() => {
     (document.activeElement as HTMLElement)?.blur();
@@ -72,7 +81,7 @@ test("editorial home loads and connects carousel, wishlist and rental tenure", a
   await expect(
     page
       .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: "Rent", exact: true }),
+      .getByRole("link", { name: "Rent Now", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Shop by Category" }).click();
   await expect(
@@ -101,8 +110,18 @@ test("editorial home loads and connects carousel, wishlist and rental tenure", a
     }),
   );
   await search.fill("sofa");
+  await expect(
+    page.getByRole("region", { name: "Search suggestions" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("region", { name: "Search suggestions" }),
+  ).toHaveCount(0);
   await search.press("Enter");
-  await expect(page).toHaveURL(/q=sofa/);
+  await expect(page).toHaveURL(/\/search\?q=sofa/);
+  await expect(
+    page.getByRole("heading", { name: "Mira three-seat sofa" }),
+  ).toBeVisible();
 });
 test("catalog search, sorting and URL state survive reload", async ({
   page,
@@ -122,6 +141,40 @@ test("catalog search, sorting and URL state survive reload", async ({
   await expect(
     page.getByRole("textbox", { name: "Search furniture", exact: true }),
   ).toHaveValue("sofa");
+});
+test("search suggestions, compact pages and the demo account work on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const search = page.getByRole("textbox", {
+    name: "Search furniture, appliances and more",
+  });
+  await search.click();
+  const suggestions = page.getByRole("region", { name: "Search suggestions" });
+  await suggestions.getByRole("link", { name: "Sofas", exact: true }).click();
+  await expect(page).toHaveURL(/\/search\?category=living/);
+  await expect(
+    page.getByRole("heading", { name: "Mira three-seat sofa" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Select demo identity" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Welcome to LYOR" }),
+  ).toBeVisible();
+  await page.getByText("Continue with demo account", { exact: true }).click();
+  await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "My Account", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Open wishlist" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your wishlist", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
 test("unsupported PIN offers enquiry without a delivery promise", async ({
   page,
@@ -208,11 +261,9 @@ test("catalogue tenure and wishlist carry through to product detail", async ({
   await card.getByRole("button", { name: "Save Mira three-seat sofa" }).click();
   await card.getByRole("link", { name: "Check availability" }).click();
   await expect(page.getByLabel("Rental plan")).toHaveValue("3");
-  await page.getByRole("button", { name: "Wishlist", exact: true }).click();
+  await page.getByRole("link", { name: "Wishlist", exact: true }).click();
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("link", { name: "Mira three-seat sofa" }),
+    page.getByRole("heading", { name: "Mira three-seat sofa" }),
   ).toBeVisible();
 });
 test("catalogue staff can see listings and the admin can see exception state", async ({

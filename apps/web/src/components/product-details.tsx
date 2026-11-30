@@ -263,6 +263,7 @@ export function ProductDetails({
                 <WishlistButton
                   href={`/noida/product/${product.slug}?mode=${mode}`}
                   name={product.name}
+                  image={product.image}
                 />
               </div>
               {product.available && cartState.status === "error" ? (

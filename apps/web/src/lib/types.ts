@@ -1,9 +1,12 @@
 import type { components } from "@lyor/api-contracts";
+import type { components as FastApi } from "@lyor/api-contracts/fastapi";
 export type Product = components["schemas"]["ProductResponse"];
 export type Line = components["schemas"]["LineDto"];
 export type Cart = components["schemas"]["CartResponse"];
 export type Breakdown = components["schemas"]["BreakdownResponse"];
-export type Quote = components["schemas"]["QuoteResponse"];
+export type Quote = components["schemas"]["QuoteResponse"] & { delivery?: FastApi["schemas"]["DeliveryContext"] };
+export type DeliveryWindow = FastApi["schemas"]["Window"];
+export type DeliveryReceipt = FastApi["schemas"]["Receipt"];
 export type Order = components["schemas"]["OrderResponse"];
 export type Session = { id: string; role: string; name: string } | null;
 export const categories = [

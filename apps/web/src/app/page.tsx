@@ -175,6 +175,26 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <section className="editorial-how" id="how-renting-works">
+        <div className="editorial-wrap">
+          <p className="editorial-kicker">Less effort. More living.</p>
+          <h2>How renting works</h2>
+          <p className="editorial-intro">
+            From finding your favorites to making yourself at home.
+          </p>
+          <ol className="editorial-steps">
+            {steps.map(([name, description], index) => (
+              <li key={name}>
+                <span aria-hidden="true">0{index + 1}</span>
+                <div>
+                  <h3>{name}</h3>
+                  <p>{description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <Suspense
         fallback={
           <div className="editorial-wrap">
@@ -264,8 +284,10 @@ async function rentalCard([
   };
   if (!slug) return fallback;
   try {
-    const product = await serverApi<Product>(await catalogPath("products/" + slug));
-    if (!product.available && await readCatalogLocation()) return fallback;
+    const product = await serverApi<Product>(
+      await catalogPath("products/" + slug),
+    );
+    if (!product.available && (await readCatalogLocation())) return fallback;
     return {
       ...fallback,
       name: product.name,
@@ -284,26 +306,6 @@ async function RentalCollections() {
   ]);
   return (
     <HomeRentals furniture={furnitureCards} appliances={applianceCards}>
-      <section className="editorial-how" id="how-renting-works">
-        <div className="editorial-wrap">
-          <p className="editorial-kicker">Less effort. More living.</p>
-          <h2>How renting works</h2>
-          <p className="editorial-intro">
-            From finding your favorites to making yourself at home.
-          </p>
-          <ol className="editorial-steps">
-            {steps.map(([name, description], index) => (
-              <li key={name}>
-                <span aria-hidden="true">0{index + 1}</span>
-                <div>
-                  <h3>{name}</h3>
-                  <p>{description}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
       <section className="editorial-wrap editorial-rooms" id="rooms">
         <p className="editorial-kicker">Spaces with a sense of you</p>
         <h2>Shop by room</h2>
