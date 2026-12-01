@@ -185,3 +185,7 @@ The updated Google Cloud login verified the active project. The project has no b
 ## 2026-12-01 — Private Cloud Run storefront preview in Taiwan
 
 Verified the updated billing link, published the staging images to Artifact Registry and deployed the private storefront to `asia-east1`. Verified authenticated HTTP 200 and anonymous HTTP 403. FastAPI staging safeguards passed the 93-test local Python run. The database approval remains pending, so the preview catalogue returns HTTP 503. See the [staging URL and access command](implementation/phase-06-gcp-staging.md#private-taiwan-storefront-preview).
+
+## 2026-12-01 — GitHub Actions for Taiwan staging
+
+Added a deployment on pushes to `main` after legacy and FastAPI verification. The workflow publishes commit-tagged images, checks the candidate storefront revision before routing traffic and uses a scoped Google Cloud federated identity. The local rehearsal passed 111 FastAPI tests, 31 browser journeys and 15 legacy database tests. Both image builds, API contract checks, workflow validation and rollout simulations passed. The first hosted deployment awaits the workflow merge. See the [CI/CD implementation and rollback steps](implementation/phase-06-gcp-staging.md#github-actions-deployment-on-main).

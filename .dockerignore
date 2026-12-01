@@ -11,5 +11,6 @@ apps/web/public/images/odoo-ecommerce
 .env
 .env.*
 **/.env*
+gha-creds-*.json
 test-results
 playwright-report

@@ -1,0 +1,86 @@
+name: Deploy LYOR Taiwan staging
+on:
+  workflow_call:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: lyor-taiwan-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lyorlife-del/lyor-furniture-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: https://lyor-staging-web-15040804081.asia-east1.run.app
+    env:
+      PROJECT: lyor-furniture-rental
+      REGION: asia-east1
+      REGISTRY: asia-east1-docker.pkg.dev
+      REPOSITORY: lyor-staging
+      SERVICE: lyor-staging-web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the web and FastAPI images
+        run: |
+          for component in web fastapi; do
+            docker build --platform linux/amd64 --file "infra/Dockerfile.$component" \
+              --tag "$REGISTRY/$PROJECT/$REPOSITORY/$component:$GITHUB_SHA" .
+          done
+      - name: Authenticate to the staging project
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: lyor-furniture-rental
+          workload_identity_provider: projects/15040804081/locations/global/workloadIdentityPools/lyor-github-staging/providers/lyor-main
+          service_account: lyor-staging-deployer@lyor-furniture-rental.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Publish images and deploy the storefront
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          main_sha() { gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'; }
+          tip="$(main_sha)"
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::notice::A newer main commit is available. Skipping this deployment."
+            exit 0
+          fi
+
+          gcloud auth configure-docker "$REGISTRY" --quiet
+          for component in web fastapi; do
+            docker push "$REGISTRY/$PROJECT/$REPOSITORY/$component:$GITHUB_SHA"
+          done
+          web_image="$REGISTRY/$PROJECT/$REPOSITORY/web"
+          digest="$(gcloud artifacts docker images describe "$web_image:$GITHUB_SHA" \
+            --project="$PROJECT" --format='value(image_summary.digest)')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+
+          run_service() { gcloud run services "$@" --project="$PROJECT" --region="$REGION" --quiet; }
+          tag="ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            run_service update-traffic "$SERVICE" --remove-tags="$tag" >/dev/null ||
+              echo "::warning::Could not remove the candidate tag $tag"
+          }
+          trap cleanup EXIT
+          run_service update "$SERVICE" --image="$web_image@$digest" --no-traffic --tag="$tag"
+          candidate="$(run_service describe "$SERVICE" --format=json |
+            jq -ce --arg tag "$tag" '.status.traffic[] | select(.tag == $tag)')"
+          url="$(jq -er '.url' <<< "$candidate")"
+          revision="$(jq -er '.revisionName' <<< "$candidate")"
+          page="$RUNNER_TEMP/lyor-staging-home.html"
+          status="$(curl --fail --silent --show-error --retry 4 --retry-all-errors \
+            --max-time 20 --write-out '%{http_code}' "$url/" -o "$page")"
+          [[ "$status" == 200 ]]
+          grep -qi 'LYOR' "$page"
+
+          tip="$(main_sha)"
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Main advanced during verification. The active revision was left in service."
+            exit 0
+          fi
+          run_service update-traffic "$SERVICE" --to-revisions="$revision=100"
+          printf 'Deployed %s from commit %s to Taiwan staging.\n' "$revision" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

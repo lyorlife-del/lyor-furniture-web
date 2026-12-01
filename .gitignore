@@ -27,3 +27,4 @@ test-results/
 __pycache__/
 .pytest_cache/
 /apps/web/public/images/odoo-ecommerce/
+gha-creds-*.json

@@ -15,7 +15,7 @@ DATABASE = (
 
 def settings(**changes):
     return Settings(**{
-        "environment": "staging", "database_url": DATABASE,
+        "environment": "staging", "demo_mode": False, "database_url": DATABASE,
         "quote_secret": "isolated-staging-quote-secret-for-tests",
         "staging_proxy_secret": PROXY, "odoo_webhook_secret": WEBHOOK,
         **changes,
