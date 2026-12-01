@@ -55,10 +55,12 @@ export default function CartPage() {
     return () => controller.abort();
   }, [cart, cataloguePin]);
   const quote = useCurrentQuote(cart, session, pin);
-  const validQuote = quote && Boolean(quote.delivery) === deliveryCheckout ? quote : null;
   const products = new Map(
     cart?.products?.map((product) => [product.id, product]),
   );
+  const unavailable = (id: string) => !products.has(id) || products.get(id)?.available === false;
+  const hasUnavailable = cart?.lines.some(line => unavailable(line.productId));
+  const validQuote = !hasUnavailable && quote && Boolean(quote.delivery) === deliveryCheckout ? quote : null;
   useEffect(() => {
     return () => quoteRequest.current?.abort();
   }, []);
@@ -88,6 +90,7 @@ export default function CartPage() {
   }
   async function submitQuote(event: React.FormEvent) {
     event.preventDefault();
+    if (hasUnavailable) return;
     if (!cart || quoteRequest.current) return;
     const controller = new AbortController();
     quoteRequest.current = controller;
@@ -182,7 +185,7 @@ export default function CartPage() {
                       <p>
                         {money(
                           line.mode === "rent"
-                            ? product.id.startsWith("pilot-")
+                            ? product.id.startsWith("pilot-") || product.id.startsWith("odoo-live-")
                               ? product.monthlyPaise
                               : rentalPrice(product, line.tenure)
                             : product.purchasePaise,
@@ -192,6 +195,7 @@ export default function CartPage() {
                     ) : (
                       <p>Listing unavailable. Remove it or try again.</p>
                     )}
+                    {product?.available === false && <p role="status">Currently unavailable. Remove this item or wait for it to become available before checkout.</p>}
                     {line.mode === "rent" ? (
                       <div className="cart-tenure">
                         <label htmlFor={`cart-tenure-${index}`}>
@@ -237,7 +241,7 @@ export default function CartPage() {
                       <span>{line.quantity}</span>
                       <button
                         aria-label={"Increase " + line.productId + " quantity"}
-                        disabled={busy || line.quantity >= 10}
+                        disabled={busy || line.quantity >= 10 || unavailable(line.productId)}
                         onClick={() =>
                           change(index, { quantity: line.quantity + 1 })
                         }
@@ -301,7 +305,7 @@ export default function CartPage() {
                   />
                 </>
               )}
-              <Button className="quote-button" disabled={busy || (deliveryCheckout && !slotId)}>
+              <Button className="quote-button" disabled={busy || hasUnavailable || (deliveryCheckout && !slotId)}>
                 {busy ? "Checking your cart…" : "Get a server quote"}
               </Button>
             </form>

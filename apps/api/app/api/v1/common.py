@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
-from sqlalchemy import inspect
+from sqlalchemy import inspect, or_
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,7 +60,8 @@ def record(model) -> dict:
 
 
 def public_listing(city: str | None = None):
-    conditions = [Product.active.is_(True), Product.published.is_(True), Product.company_id == DEMO_COMPANY]
+    conditions = [or_(Product.active.is_(True), Product.id.startswith("odoo-live-")),
+                  Product.published.is_(True), Product.company_id == DEMO_COMPANY]
     if city is not None:
         conditions.append(Product.cities.contains([city]))
     return conditions

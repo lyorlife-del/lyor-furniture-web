@@ -1,8 +1,10 @@
 import type { components } from "@lyor/api-contracts";
 import type { components as FastApi } from "@lyor/api-contracts/fastapi";
-export type Product = components["schemas"]["ProductResponse"];
+export type Product = components["schemas"]["ProductResponse"] & { availabilityInterest?: boolean | null; rentalTerm?: string | null };
 export type Line = components["schemas"]["LineDto"];
-export type Cart = components["schemas"]["CartResponse"];
+export type Cart = Omit<components["schemas"]["CartResponse"], "products"> & {
+  products: (components["schemas"]["CartResponse"]["products"][number] & { available?: boolean })[];
+};
 export type Breakdown = components["schemas"]["BreakdownResponse"];
 export type Quote = components["schemas"]["QuoteResponse"] & { delivery?: FastApi["schemas"]["DeliveryContext"] };
 export type DeliveryWindow = FastApi["schemas"]["Window"];

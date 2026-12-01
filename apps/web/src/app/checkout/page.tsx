@@ -19,8 +19,9 @@ export default function Checkout() {
   const { session, pin, cart, cartState, refreshCart, deliveryCheckout } = useStore(),
     router = useRouter();
   const currentQuote = useCurrentQuote(cart, session, pin);
-  const quote = currentQuote && Boolean(currentQuote.delivery) === deliveryCheckout ? currentQuote : null;
   const items = new Map(cart?.products.map((product) => [product.id, product]));
+  const unavailable = cart?.lines.some(line => !items.has(line.productId) || items.get(line.productId)?.available === false);
+  const quote = !unavailable && currentQuote && Boolean(currentQuote.delivery) === deliveryCheckout ? currentQuote : null;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -96,6 +97,11 @@ export default function Checkout() {
           <Button variant="outline" onClick={() => void refreshCart()}>
             Retry cart
           </Button>
+        </div>
+      ) : unavailable ? (
+        <div className="notice" role="alert">
+          An item in your cart is currently unavailable.
+          <Link href="/cart">Review the unavailable items</Link>
         </div>
       ) : !quote ? (
         <div className="notice" role="alert">

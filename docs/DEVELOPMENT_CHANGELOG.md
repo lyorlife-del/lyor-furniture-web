@@ -143,3 +143,45 @@ Added administrator-only delivery zones, effective PIN mappings, capacity contro
 - Updated the PIN dialog while preserving the verified PIN lookup, confirmation, current-location and delivery-window behavior. Search uses the existing catalogue contract. This update has no backend or schema changes.
 - The build, lint, TypeScript, unit tests, contract generation and documentation checks passed. The isolated verification passed 102 Python tests, 28 Playwright tests and 15 legacy database tests. Desktop and mobile Chrome checks verified the supplied logo, search panel, wishlist and sign-in layout.
 - Production sign-in, OTP and payment remain outside this UI update. To roll back, revert the shared navigation and page components, their stylesheet and tests. Preserve existing device-local wishlist records.
+
+## 2026-12-01 — Storefront Figma interaction refactor
+
+- Added the desktop and mobile authentication previews and connected local demo sign-in. Rebuilt the ten-category navigation overlay with Figma artwork, responsive tiles and keyboard behavior. Updated card links and product options, including image zoom, rental review and server-confirmed cart feedback.
+- Playwright passed 31 scenarios against an isolated FastAPI preview. FastAPI passed 102 tests and the separate legacy database suite passed 15. Build, lint, TypeScript, workspace unit tests, both contract generators and documentation checks passed.
+- API and database changes for this phase are zero. Production identity, OTP, password recovery, payments, and unsupported catalogue facets remain external or contract dependencies. Revert the storefront source, assets, browser assertions and related document changes together to roll back. See the [Figma frame inventory, verification and rollout gaps](implementation/storefront-figma-audit-2026-12-01.md).
+
+## 2026-12-01 — LOC-05 accepted and LOC-06 local readiness verified
+
+- Verified the current worktree with 102 Python tests, 15 legacy database tests and 31 browser journeys. Build, lint, type checks, unit tests, both contract generators and documentation checks passed. Redis quota and recovery checks passed in a temporary local container. The built storefront rejected demo sign-in in its production profile.
+- Verified the flag rollback on the migrated test database and preserved requests, hold records, outbox events and consent records. The synthetic load rehearsal used 20,004 active postal rows, eight concurrent clients and 128 requests. PIN lookup p95 was 105.26 ms on loopback with zero unexpected statuses.
+- Added geocoding attempt timing and outcome telemetry without coordinates or credentials. Live provider and GCP staging verification remain blocked by the required access, data and migration approvals. LOC-06 local evidence awaits acceptance. See the [readiness results and release gates](implementation/location-serviceability-plan.md#loc-06-production-readiness--2026-12-01).
+
+## 2026-12-01 — LOC-06 local evidence accepted
+
+The user accepted the local verification results. Live readiness remains open pending approval of the postal source and verified coverage list, Google staging access, and migration Phase 05 acceptance before the GCP staging rehearsal.
+
+## 2026-12-01 — Odoo eCommerce catalogue loaded locally
+
+Read the five active LYOR Life product templates marked Publish to eCommerce, their variants and linked website images. The approved local catalogue-only replacement removed 88 unreferenced mock products and archived one referenced product. The backup contains 89 original rows. Seven carts and three order requests were preserved. Verified five public catalogue rows through the local API and checked the Book shelves gallery, rate and term in Chrome. Listings with missing rates show Rate on request. Warehouse availability and booking remain gated. See the [Phase 05 integration record](implementation/phase-05-integrations.md#local-catalogue-replacement--2026-12-01).
+
+## 2026-12-01 — LYOR logo across storefront brand labels
+
+Reused the existing LYOR mark beside the wordmark in desktop and mobile authentication and beside the branded labels on home, business, account and footer surfaces. The shared header and footer use the same brand components. Build, lint, TypeScript, unit tests, contract generation, documentation checks, 15 isolated legacy database tests, and 17 storefront Playwright regressions passed. Focused Chrome checks verified the logo loaded on desktop and mobile. This UI update adds no API or database changes. To roll back, revert the shared brand markup, its storefront call sites, and its stylesheet changes.
+
+Extended the same logo to the sign-up invitation, sign-up copy, authentication disclosure and policies introduction. Desktop and mobile Chrome checks confirmed that the images load and the existing sign-up and demo sign-in controls work with their original labels. Web build, lint, type checks and documentation checks passed.
+
+## 2026-12-01 — Versioned Odoo catalogue cutover to local FastAPI
+
+- Added a timestamped Odoo template webhook, separate sale, rental and deposit values, final approval and active-state rules, product notification consent and saved-cart availability checks. The local Next.js storefront reads the FastAPI catalogue without mock fallbacks in its Odoo profile.
+- Backed up the local LYOR database rows. Updated five Odoo listings and hid all five because Odoo reports first-level approval and an inactive Studio flag. Imported zero, skipped zero and deactivated zero additional mock products on apply. An unchanged snapshot replay skipped five. The original non-catalogue rows matched the backup. Chrome confirmed the empty catalogue, hidden template 1274 and three anonymously accessible images.
+- Passed 109 FastAPI tests, 31 Playwright journeys, 15 isolated legacy database tests, build, lint, type checking, workspace unit tests and both contract generators. Odoo remained read-only. The local catalogue cutover awaits acceptance. Warehouse and stock reconciliation, tax allocation and broader sandbox checks remain open. See the [Phase 05 verification and restart commands](implementation/phase-05-integrations.md#versioned-publication-and-availability--2026-12-01).
+
+## 2026-12-01 — Shared GCP staging preflight
+
+Checked the requested `lyor-furniture-rental` project using the current Google Cloud CLI login. Project and billing reads were denied, and the Cloud Run Admin API was disabled. The deployment remains pending project access and verification of the intended credits account. See the [staging preflight](implementation/phase-06-gcp-staging.md#shared-staging-deployment-preflight).
+
+The updated Google Cloud login verified the active project. The project has no billing link. Built and smoke-tested separate Linux images for Next.js and FastAPI against disposable PostgreSQL. The billing account, region and staging spend limit await confirmation before cloud provisioning.
+
+## 2026-12-01 — Private Cloud Run storefront preview in Taiwan
+
+Verified the updated billing link, published the staging images to Artifact Registry and deployed the private storefront to `asia-east1`. Verified authenticated HTTP 200 and anonymous HTTP 403. FastAPI staging safeguards passed the 93-test local Python run. The database approval remains pending, so the preview catalogue returns HTTP 503. See the [staging URL and access command](implementation/phase-06-gcp-staging.md#private-taiwan-storefront-preview).

@@ -1,5 +1,7 @@
+from hmac import compare_digest
 from time import monotonic
 
+from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 
@@ -13,6 +15,21 @@ class LegacyHttpLimits:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        settings = getattr(scope["app"].state, "settings", None)
+        if settings is not None and settings.environment == "staging":
+            method, path = scope["method"], scope["path"]
+            webhook = method == "POST" and path == "/api/v1/webhooks/odoo/product-template"
+            healthy = method == "GET" and path == "/api/v1/health"
+            if not webhook and not healthy:
+                secret = settings.staging_proxy_secret.get_secret_value().encode()
+                supplied = Headers(scope=scope).get("x-lyor-staging-proxy", "").encode()
+                if not compare_digest(secret, supplied):
+                    await JSONResponse({"message": "Authentication required"}, 401)(scope, receive, send)
+                    return
+                if not (method == "GET" or (method == "POST" and path.startswith("/api/v1/products/")
+                                            and path.endswith("/availability-interest"))):
+                    await JSONResponse({"message": "This action is disabled in staging"}, 403)(scope, receive, send)
+                    return
         client = scope.get("client")
         host = client[0] if client else ""
         now = monotonic()
@@ -27,7 +44,8 @@ class LegacyHttpLimits:
                 scope, receive, send
             )
             return
-        if scope["method"] == "POST" and scope["path"].rstrip("/") == "/api/v1/serviceability/interests":
+        if scope["method"] == "POST" and (scope["path"].rstrip("/") == "/api/v1/serviceability/interests"
+                                          or scope["path"].endswith("/availability-interest")):
             if len(self.interest_windows) > 1000:
                 self.interest_windows = {ip: window for ip, window in self.interest_windows.items() if window[1] > now}
             count, reset = self.interest_windows.get(host, (0, now))

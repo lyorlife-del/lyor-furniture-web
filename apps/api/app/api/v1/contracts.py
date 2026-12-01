@@ -140,6 +140,10 @@ class CartProductResponse(BaseModel):
     purchasePaise: int
 
 
+class CartListingSummary(CartProductResponse):
+    available: bool | None = None
+
+
 class VariantResponse(BaseModel):
     id: str
     name: str
@@ -169,6 +173,8 @@ class ProductDetails(CartProductResponse):
 class ProductResponse(ProductDetails):
     available: bool
     demo: bool
+    availabilityInterest: bool | None = None
+    rentalTerm: str | None = None
 
 
 class AdminProductResponse(ProductDetails):
@@ -206,7 +212,7 @@ class CartResponse(BaseModel):
     ownerId: str | None
     city: str
     lines: list[LineDto]
-    products: list[CartProductResponse]
+    products: list[CartListingSummary]
     revision: int
     createdAt: str
     updatedAt: str

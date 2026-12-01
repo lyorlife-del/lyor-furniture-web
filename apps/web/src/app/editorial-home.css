@@ -233,6 +233,9 @@
   white-space: nowrap;
 }
 .editorial-nav-row button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
   padding: 3px 0;
 }
 .editorial-nav-row button span,
@@ -258,17 +261,19 @@
 }
 .editorial-mega {
   display: grid;
-  grid-template-columns: 220px minmax(250px, 1fr) 32%;
+  grid-template-columns: clamp(175px, 18vw, 256px) minmax(0, 1fr);
+  width: min(calc(100% - 28px), 1344px);
+  padding-inline: 0;
   position: absolute;
   top: 100%;
   left: 50%;
   transform: translateX(-50%);
   min-height: 400px;
-  max-height: 75vh;
+  max-height: min(75vh, calc(100dvh - 150px));
   overflow: auto;
-  background: var(--editorial-paper);
+  background: var(--lyor-surface);
   border: 1px solid var(--editorial-line);
-  border-radius: 0 0 10px 10px;
+  border-radius: 10px;
   box-shadow: 0 16px 28px #302a211f;
 }
 .editorial-mega-categories {
@@ -284,40 +289,95 @@
   text-align: left;
   gap: 10px;
   width: 100%;
+  min-height: 42px;
   padding: 10px;
   border-radius: 5px;
 }
-.editorial-mega-categories button span:last-child {
+.editorial-mega-categories button svg {
   margin-left: auto;
+  flex: none;
 }
 .editorial-mega-categories button[aria-pressed="true"] {
   color: var(--editorial-red);
   background: var(--editorial-paper);
 }
 .editorial-mega-links {
-  padding: 30px;
+  min-width: 0;
+  padding: clamp(16px, 2.2vw, 32px);
 }
-.editorial-mega-links > a {
-  margin-block: 12px 20px;
-}
-.editorial-mega-links ul a {
+.editorial-mega-heading {
   display: flex;
   justify-content: space-between;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--editorial-line);
+  gap: 12px;
+  margin-bottom: 25px;
 }
-.editorial-mega-secondary {
+.editorial-mega-heading h2 {
+  margin: 8px 0;
+  font-size: clamp(26px, 3vw, 40px);
+}
+.editorial-mega-description,
+.editorial-mega-note {
+  color: var(--editorial-muted);
+  font-size: 13px;
+}
+.editorial-mega-note {
+  margin: 17px 0 0;
+}
+.editorial-mega-content {
+  display: grid;
+  grid-template-columns: minmax(0, 2.14fr) minmax(0, 1fr);
+  gap: clamp(12px, 2.2vw, 32px);
+}
+.editorial-mega-links ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.editorial-mega-links ul a {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  height: 100%;
+  min-height: 112px;
+  padding: 12px 16px;
+  border: 1px solid var(--editorial-line);
+  border-radius: 8px;
+  background: #fcf8ed;
+  overflow-wrap: anywhere;
+}
+.editorial-mega-links ul a:hover,
+.editorial-mega-links ul a:focus-visible {
+  border-color: var(--editorial-red);
+}
+.editorial-mega-links ul a small {
+  color: var(--editorial-muted);
+  font-size: 12px;
+}
+.editorial-mega-link-top {
   display: flex;
-  gap: 20px;
-  margin-top: 22px;
+  justify-content: space-between;
   color: var(--editorial-red);
 }
-.editorial-mega-photo {
-  position: relative;
-  min-height: 280px;
-  margin: 22px;
-  overflow: hidden;
+.editorial-mega-guide {
+  display: grid;
+  align-content: start;
+  gap: 10px;
   border-radius: 8px;
+  overflow: hidden;
+  background: var(--editorial-soft);
+  padding-bottom: 14px;
+}
+.editorial-mega-guide > :not(.editorial-mega-photo) {
+  margin-inline: 14px;
+}
+.editorial-mega-guide strong {
+  font: 400 clamp(17px, 1.6vw, 24px)/1.2 var(--editorial-serif);
+}
+.editorial-mega-photo {
+  display: block;
+  position: relative;
+  aspect-ratio: 316 / 244;
+  overflow: hidden;
 }
 .editorial-mega-photo img {
   object-fit: cover;
@@ -841,12 +901,6 @@
   .editorial-preferences-note {
     grid-column: 1 / -1;
   }
-  .editorial-mega {
-    grid-template-columns: 200px 1fr;
-  }
-  .editorial-mega-photo {
-    display: none;
-  }
 }
 @media (max-width: 700px) {
   .editorial-header {
@@ -881,14 +935,36 @@
     flex: none;
   }
   .editorial-mega {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(100dvh - 198px);
+  }
+  .editorial-mega-categories {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+  .editorial-mega-categories > p {
+    grid-column: 1 / -1;
+  }
+  .editorial-mega-categories button {
+    font-size: 12px;
   }
   .editorial-mega-links {
     padding: 20px 12px;
   }
-  .editorial-mega-secondary {
-    flex-direction: column;
-    gap: 8px;
+  .editorial-mega-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editorial-mega-links ul {
+    gap: 10px;
+  }
+  .editorial-mega-guide {
+    grid-template-columns: 100px 1fr;
+    align-items: center;
+    padding: 0;
+  }
+  .editorial-mega-photo {
+    grid-row: span 2;
   }
   .editorial-category-grid,
   .editorial-rental-grid,

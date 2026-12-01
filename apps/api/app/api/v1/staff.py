@@ -26,6 +26,8 @@ async def publish(id: str, body: PublishDto, db: Db, staff: Staff):
         ).with_for_update())
         if product is None:
             raise HTTPException(404, "Listing not found")
+        if product.id.startswith("odoo-live-"):
+            raise HTTPException(409, "Odoo owns publication for this listing")
         if body.published and not product.active:
             raise HTTPException(409, "Inactive SKUs cannot be published")
         previous = product.published

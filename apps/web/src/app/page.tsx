@@ -7,6 +7,7 @@ import {
   type HomeRental,
 } from "@/components/home-controls";
 import { ProductGridLoading } from "@/components/product-grid-loading";
+import { BrandedText } from "@/components/brand-link";
 import { serverApi } from "@/lib/api";
 import { catalogPath, readCatalogLocation } from "@/lib/catalog-location";
 import type { Product } from "@/lib/types";
@@ -206,7 +207,7 @@ export default function Home() {
       </Suspense>
       <section className="editorial-value">
         <div className="editorial-wrap">
-          <p className="editorial-kicker">The LYOR way</p>
+          <p className="editorial-kicker"><BrandedText>The LYOR way</BrandedText></p>
           <h2>Good things. Less commitment.</h2>
           <p className="editorial-intro">
             A thoughtful way to make a place your own.
@@ -227,7 +228,7 @@ export default function Home() {
         aria-labelledby="customer-stories"
       >
         <p className="editorial-kicker">People, places & everyday living</p>
-        <h2 id="customer-stories">At home with LYOR</h2>
+        <h2 id="customer-stories"><BrandedText>At home with LYOR</BrandedText></h2>
         <p className="editorial-intro">
           Illustrative reviews from the design preview.
         </p>
@@ -300,12 +301,29 @@ async function rentalCard([
 }
 
 async function RentalCollections() {
-  const [furnitureCards, applianceCards] = await Promise.all([
-    Promise.all(furniture.map(rentalCard)),
-    Promise.all(appliances.map(rentalCard)),
-  ]);
+  const odoo = process.env.ODOO_CATALOGUE_ENABLED === "true";
+  let furnitureCards: HomeRental[], applianceCards: HomeRental[];
+  if (odoo) {
+    try {
+      const result = await serverApi<{ items: Product[] }>(await catalogPath("catalog?mode=rent"));
+      const cards = result.items.filter(product => product.id.startsWith("odoo-live-")).map(product => ({
+        name: product.name, subtitle: product.rentalTerm ?? "", photo: product.image,
+        href: `/noida/product/${product.slug}?mode=rent`, monthlyPaise: product.monthlyPaise,
+        category: product.category, available: product.available, notify: Boolean(product.availabilityInterest),
+      }));
+      furnitureCards = cards.filter(card => card.category !== "appliances");
+      applianceCards = cards.filter(card => card.category === "appliances");
+    } catch {
+      return <section className="editorial-wrap"><p role="status">The catalogue is temporarily unavailable.</p></section>;
+    }
+  } else {
+    [furnitureCards, applianceCards] = await Promise.all([
+      Promise.all(furniture.map(rentalCard)),
+      Promise.all(appliances.map(rentalCard)),
+    ]);
+  }
   return (
-    <HomeRentals furniture={furnitureCards} appliances={applianceCards}>
+    <HomeRentals furniture={furnitureCards} appliances={applianceCards} odoo={odoo}>
       <section className="editorial-wrap editorial-rooms" id="rooms">
         <p className="editorial-kicker">Spaces with a sense of you</p>
         <h2>Shop by room</h2>

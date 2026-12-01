@@ -18,13 +18,14 @@ export function ProductCard({
   tenure?: RentalTenure;
 }) {
   const pilot = product.id.startsWith("pilot-");
+  const fromOdoo = product.id.startsWith("odoo-live-");
   const href = `/noida/product/${product.slug}?mode=${mode}`;
   const target =
     mode === "rent" && tenure !== 6 ? `${href}&tenure=${tenure}` : href;
   const price =
     mode === "buy"
       ? product.purchasePaise
-      : pilot
+      : pilot || fromOdoo
         ? product.monthlyPaise
         : rentalPrice(product, tenure);
   return (
@@ -61,25 +62,28 @@ export function ProductCard({
         <p className="eyebrow">
           {product.category === "bundles"
             ? "Room bundle"
-            : product.material.split(" · ")[0] || product.category}
+            : product.material.split(" · ")[0] ||
+              (product.category === "uncategorized" ? "Other" : product.category)}
         </p>
         <Link href={target}>
           <h3>{product.name}</h3>
         </Link>
         <p className="product-price">
-          {money(price)}
-          {mode === "rent" ? <span> / month</span> : null}
+          {fromOdoo && price === 0 ? "Rate on request" : money(price)}
+          {mode === "rent" && (!fromOdoo || price > 0) ? <span> / month</span> : null}
         </p>
         <p className="product-meta">
           {mode === "rent"
-            ? pilot
+            ? fromOdoo
+              ? (product.available ? "Odoo catalogue" : "Odoo catalogue · Currently unavailable")
+              : pilot
               ? "Pilot rate · before GST and logistics"
               : `Sample rate · ${tenure}-month plan`
-            : "Sample purchase price"}
+            : fromOdoo ? "Sale price" : "Sample purchase price"}
         </p>
         <Button asChild className="product-card-cta">
-          <Link href={target}>
-            {product.available && mode === "rent"
+          <Link href={product.availabilityInterest ? target + "#availability-interest" : product.available ? target + "#rental-options" : target}>
+            {product.availabilityInterest ? "Notify me when available" : product.available && mode === "rent"
               ? "Check availability"
               : "View details"}{" "}
             <span aria-hidden="true">→</span>

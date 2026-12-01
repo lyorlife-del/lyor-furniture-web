@@ -11,8 +11,9 @@ import { useStore } from "./store-provider";
 import { WishlistLink } from "./wishlist";
 import { HomeNavigation } from "./home-navigation";
 import { ManualLocationSelector } from "./manual-location-selector";
-import { BrandLink } from "./brand-link";
+import { BrandedText, BrandLink } from "./brand-link";
 import { StoreSearch } from "./store-search";
+import { StorefrontAuth } from "./storefront-auth";
 export function Header({
   databaseServiceability = false,
   currentLocation = false,
@@ -176,10 +177,10 @@ export function Header({
           {session ? (
             <AccountMenu key={session.id} name={session.name} />
           ) : (
-            <Link
-              href="/account/orders"
+            <StorefrontAuth trigger={<button
+              type="button"
               className="editorial-account"
-              aria-label="Select demo identity"
+              aria-label="Sign in"
             >
               <Image
                 src="/images/home/nav-user.svg"
@@ -189,7 +190,7 @@ export function Header({
                 unoptimized
               />
               <span>Login / My Account</span>
-            </Link>
+            </button>} />
           )}
         </div>
       </header>
@@ -228,7 +229,7 @@ function AccountMenu({ name }: { name: string }) {
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
         <Dialog.Content className="dialog-content">
-          <Dialog.Title>Your LYOR account</Dialog.Title>
+          <Dialog.Title><BrandedText>Your LYOR account</BrandedText></Dialog.Title>
           <Dialog.Description>{name}</Dialog.Description>
           <Dialog.Close className="dialog-close" aria-label="Close account">
             <X size={20} />

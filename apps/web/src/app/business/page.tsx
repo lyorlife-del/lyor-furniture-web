@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@lyor/ui";
 import { Plus, Building2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { BrandedText } from "@/components/brand-link";
 export default function Business() {
   const [sites, setSites] = useState([{ id: 1 }]),
     [busy, setBusy] = useState(false),
@@ -44,7 +45,7 @@ export default function Business() {
   return (
     <section className="section-wrap page-space">
       <div className="business-intro">
-        <p className="eyebrow">LYOR FOR BUSINESS</p>
+        <p className="eyebrow"><BrandedText>LYOR FOR BUSINESS</BrandedText></p>
         <h1>
           Big plans.
           <br />

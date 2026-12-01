@@ -39,6 +39,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        if request.url.path == "/api/v1/webhooks/odoo/product-template":
+            return error_response(400, "Invalid Odoo product template payload", {"Cache-Control": "no-store"})
         if request.url.path.startswith(("/api/v1/serviceability/interests", "/api/v1/admin/serviceability")):
             return JSONResponse({"statusCode": 400, "error": "Bad Request", "code": "invalid_serviceability_input",
                                  "retryable": False, "message": "Check the required fields and try again."},

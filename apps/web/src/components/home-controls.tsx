@@ -115,16 +115,20 @@ export type HomeRental = {
   photo: string;
   href: string;
   monthlyPaise?: number;
+  available?: boolean;
+  notify?: boolean;
 };
 
 export function HomeRentals({
   furniture,
   appliances,
   children,
+  odoo = false,
 }: {
   furniture: HomeRental[];
   appliances: HomeRental[];
   children: React.ReactNode;
+  odoo?: boolean;
 }) {
   const [tenure, setTenure] = useState<3 | 6 | 12>(6);
   const { pin } = useStore();
@@ -160,7 +164,7 @@ export function HomeRentals({
               <span>Change</span>
             </button>
           </div>
-          <div>
+          {!odoo && <div>
             <p id="home-tenure">Rental tenure</p>
             <div role="group" aria-labelledby="home-tenure">
               {([3, 6, 12] as const).map((months) => (
@@ -174,13 +178,14 @@ export function HomeRentals({
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <div className="editorial-preferences-note">
             <strong>A home for now. Comfort that lasts.</strong>
             <span>Monthly pricing · Security deposit shown in your quote</span>
           </div>
         </div>
-        <RentalCards items={furniture} tenure={tenure} />
+        {odoo && !furniture.length && <p>There are no published, finally approved furniture listings yet.</p>}
+        <RentalCards items={furniture} tenure={tenure} odoo={odoo} />
         <p className="editorial-availability">
           Confirm availability for your address before placing an order.
         </p>
@@ -193,7 +198,8 @@ export function HomeRentals({
           The essentials that keep your home running, without buying them
           outright.
         </p>
-        <RentalCards items={appliances} tenure={tenure} appliance />
+        {odoo && !appliances.length && <p>There are no published, finally approved appliance listings yet.</p>}
+        <RentalCards items={appliances} tenure={tenure} appliance odoo={odoo} />
       </section>
     </>
   );
@@ -203,23 +209,25 @@ function RentalCards({
   items,
   tenure,
   appliance = false,
+  odoo = false,
 }: {
   items: HomeRental[];
   tenure: 3 | 6 | 12;
   appliance?: boolean;
+  odoo?: boolean;
 }) {
   return (
     <div
       className={`editorial-rental-grid${appliance ? " is-appliances" : ""}`}
     >
-      {items.map(({ name, subtitle, photo, href, monthlyPaise }) => {
+      {items.map(({ name, subtitle, photo, href, monthlyPaise, available, notify }) => {
         const listing = href.includes("/product/");
-        const target = listing ? `${href}&tenure=${tenure}` : href;
+        const target = listing && !odoo ? `${href}&tenure=${tenure}` : href;
         return (
-          <article className="editorial-rental-card" key={photo}>
+          <article className="editorial-rental-card" key={odoo ? href : photo}>
             <div className="editorial-product-image">
               <Link href={target} aria-label={name}>
-                <Image
+                {photo ? <Image
                   src={photo}
                   alt=""
                   fill
@@ -228,7 +236,7 @@ function RentalCards({
                       ? "(max-width: 650px) 92vw, 32vw"
                       : "(max-width: 650px) 45vw, 24vw"
                   }
-                />
+                /> : <span>Photo unavailable</span>}
               </Link>
               {listing ? <WishlistButton href={href} name={name} image={photo} /> : null}
             </div>
@@ -237,19 +245,19 @@ function RentalCards({
             </h3>
             <p>{subtitle}</p>
             <Link className="editorial-card-price" href={target}>
-              {typeof monthlyPaise === "number"
+              {odoo ? (monthlyPaise ? `${money(monthlyPaise)} / month` : "Rate on request") : typeof monthlyPaise === "number"
                 ? `${money(rentalPrice({ monthlyPaise }, tenure))} / month`
                 : "View monthly rent"}
             </Link>
             <p className="editorial-card-availability">
               <span>Availability</span>
-              <span>Check for Noida</span>
+              <span>{odoo ? (available ? "Check delivery" : "Currently unavailable") : "Check for Noida"}</span>
             </p>
             <Link
               className={`editorial-button ${appliance ? "editorial-primary" : "editorial-outline"}`}
-              href={target}
+              href={notify ? target + "#availability-interest" : listing ? target + "#rental-options" : target}
             >
-              {listing ? "Check availability & rent" : "Explore this category"}
+              {notify ? "Notify me when available" : listing ? "Check availability & rent" : "Explore this category"}
             </Link>
           </article>
         );

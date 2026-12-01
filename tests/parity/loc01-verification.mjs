@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+import { benchmarkLocation, benchmarkManifest, rollbackSnapshot, verifyRollback } from "./loc06-release-checks.mjs";
 
 const root = process.cwd(),
   apiDir = resolve("apps/api"),
@@ -63,6 +64,7 @@ const children = [],
   files = [];
 const locationOnly = process.argv.includes("--location-only");
 const backendOnly = process.argv.includes("--backend-only");
+const releaseChecks = process.argv.includes("--release-checks");
 let started = false,
   admin;
 function run(command, args, options = {}) {
@@ -277,13 +279,13 @@ try {
   if (blocked.status === 0 || !blocked.stderr?.includes("Location data exists"))
     throw new Error("Populated downgrade was not safely blocked");
   if (!backendOnly) {
-    async function startApi(label) {
+    async function startApi(label, override = {}) {
       for (let i = 0; i < 40 && !(await available(4161)); i++) await sleep(250);
       if (!(await available(4161))) throw new Error("Temporary API port did not close");
       const child = launch(label, python, [
         "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "4161",
-        "--loop", "asyncio:SelectorEventLoop",
-      ], { cwd: apiDir, env: pyEnv("web") });
+        "--loop", "asyncio:SelectorEventLoop", "--no-access-log",
+      ], { cwd: apiDir, env: { ...pyEnv("web"), ...override } });
       await ready(child, "http://127.0.0.1:4161/api/v1/health/ready");
       return child;
     }
@@ -321,7 +323,7 @@ try {
     // The proxy gives each API one loopback peer. Use separate temporary API
     // processes to keep unrelated suites out of the same 180-request window.
     const api = await startApi("api-location");
-    await preview(true, 3162);
+    const web = await preview(true, 3162);
     const locationSpec = "tests/e2e/manual-location.spec.ts";
     const checkoutCase = "checkout.checks.available.windows";
     runBrowser(3162, true, [locationSpec, "--grep-invert", checkoutCase]);
@@ -329,8 +331,29 @@ try {
     const checkoutApi = await startApi("api-checkout");
     runBrowser(3162, true, [locationSpec, "--grep", checkoutCase]);
     stop(checkoutApi);
-    await startApi("api-admin");
+    const adminApi = await startApi("api-admin");
     runBrowser(3162, true, ["tests/e2e/serviceability-admin.spec.ts"]);
+    if (releaseChecks) {
+      stop(adminApi);
+      stop(web);
+      const previous = await rollbackSnapshot(dsn("web"));
+      const rollbackApi = await startApi("api-rollback", {
+        LYOR_SERVICEABILITY_MODE: "disabled", LYOR_GEOCODING_PROVIDER: "disabled",
+        LYOR_DELIVERY_CHECKOUT_ENABLED: "false", LYOR_SERVICEABILITY_ADMIN_ENABLED: "false",
+        LYOR_EXPANSION_INTEREST_ENABLED: "false",
+      });
+      const rollbackWeb = await preview(false, 3161);
+      await verifyRollback(dsn("web"), previous, resolve(evidence, "loc06-rollback.json"));
+      stop(rollbackWeb);
+      stop(rollbackApi);
+      const fixturePath = resolve(evidence, "loc06-postal-fixture.json");
+      benchmarkManifest(resolve(apiDir, "tests/fixtures/postal-demo.json"), fixturePath);
+      run(python, ["-m", "app.services.postal_import", fixturePath, "--apply", "--activate", "--actor", "loc06-benchmark"], {
+        env: pyEnv("web"),
+      });
+      await startApi("api-benchmark");
+      await benchmarkLocation(dsn("web"), resolve(evidence, "loc06-load.json"));
+    }
   }
   writeFileSync(
     resolve(evidence, "results.json"),
@@ -339,6 +362,7 @@ try {
         names,
         date: new Date().toISOString(),
         status: "passed",
+        releaseChecks: releaseChecks && !backendOnly,
         scope: backendOnly
           ? "backend"
           : locationOnly

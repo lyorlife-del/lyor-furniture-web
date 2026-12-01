@@ -58,7 +58,7 @@ test("signed-in mobile header and orders recover without a guest or empty flash"
     .getByRole("button", { name: "Sign out of demo" })
     .click();
   await expect(
-    page.getByRole("link", { name: "Select demo identity" }),
+    page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
 });
 
@@ -66,7 +66,7 @@ test("saved cart keeps its ID and PIN through an outage and retries", async ({
   page,
 }) => {
   await page.goto("/noida/product/mira-sofa");
-  await page.getByRole("button", { name: "Add to your space" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(
     page.getByText("Mira three-seat sofa added to your cart"),
   ).toBeVisible();
@@ -121,7 +121,7 @@ test("a missing product and changed product options render the correct state", a
     page.getByRole("heading", { name: "We couldn’t find this piece." }),
   ).toBeVisible();
   await page.goto("/noida/product/mira-sofa");
-  await page.getByLabel("Quantity").selectOption("3");
+  await page.getByRole("combobox", { name: "Quantity", exact: true }).selectOption("3");
   await page.getByRole("link", { name: "Buy", exact: true }).click();
   await page
     .locator('a[href="/noida/product/mira-sofa?mode=buy"]')
@@ -130,8 +130,8 @@ test("a missing product and changed product options render the correct state", a
     })
     .click();
   await expect(page).toHaveURL(/mira-sofa\?mode=buy/);
-  await expect(page.getByLabel("Quantity")).toHaveValue("1");
-  await expect(page.getByLabel("Rental plan")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Quantity", exact: true })).toHaveValue("1");
+  await expect(page.getByRole("group", { name: "Rental plan" })).toHaveCount(0);
 });
 
 test("a pending category change keeps the previous results visible", async ({
@@ -165,7 +165,7 @@ test("a pending category change keeps the previous results visible", async ({
 test("quote expires while checkout is still open", async ({ page }) => {
   await page.clock.install();
   await page.goto("/noida/product/mira-sofa");
-  await page.getByRole("button", { name: "Add to your space" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(
     page.getByText("Mira three-seat sofa added to your cart"),
   ).toBeVisible();

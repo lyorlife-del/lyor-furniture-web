@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandLink } from "./brand-link";
+import { BrandedText, BrandLink } from "./brand-link";
 
 const footerLinks = [
   [
@@ -67,7 +67,13 @@ export function Footer() {
           </div>
           {footerLinks.map(([column, links]) => (
             <div key={column}>
-              <h3>{column}</h3>
+              <h3>
+                {column === "Rent with LYOR" ? (
+                  <BrandedText>{column}</BrandedText>
+                ) : (
+                  column
+                )}
+              </h3>
               {links.map(([label, href]) => (
                 <Link key={label} href={href}>
                   {label}
@@ -77,7 +83,7 @@ export function Footer() {
           ))}
         </div>
         <div className="editorial-footer-bottom">
-          <span>© {new Date().getFullYear()} LYOR</span>
+          <BrandedText>© {new Date().getFullYear()} LYOR</BrandedText>
           <Link href="/admin">Staff demo</Link>
           <span>Thoughtful pieces. Everyday comfort.</span>
         </div>

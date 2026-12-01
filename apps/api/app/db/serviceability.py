@@ -6,9 +6,22 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 
-from app.db.models import OrderIntent, Quote
+from app.db.models import OrderIntent, Product, Quote
 
 metadata = MetaData(naming_convention={"pk": "%(table_name)s_pkey"})
+
+odoo_versions = Table(
+    "odoo_catalogue_versions", metadata,
+    Column("product_id", Text, ForeignKey(Product.__table__.c.id), primary_key=True),
+    Column("written_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("payload", JSONB, nullable=False),
+)
+product_interests = Table(
+    "product_availability_interests", metadata,
+    Column("product_id", Text, ForeignKey(Product.__table__.c.id), primary_key=True),
+    Column("email", Text, primary_key=True),
+    Column("created_at", TIMESTAMP(timezone=True), nullable=False),
+)
 
 preferences = Table(
     "location_preferences", metadata,

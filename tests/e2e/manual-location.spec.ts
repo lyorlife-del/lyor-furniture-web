@@ -171,7 +171,7 @@ test("editing a pending PIN rejects stale results and API failures never fall ba
   page,
 }) => {
   await page.goto("/noida/product/mira-sofa?tenure=12");
-  await page.getByRole("button", { name: "Add to your space" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status")).toContainText("added to your cart");
   const cartId = await page.evaluate(() =>
     localStorage.getItem("lyor-cart-v1"),
@@ -270,7 +270,7 @@ test("a confirmed PIN refreshes catalogue and detail across tabs without losing 
   expect(eligible.ok()).toBe(true);
   expect((await eligible.json()).items.map((item: { id: string }) => item.id)).toEqual(["arbor-bed"]);
   await expect(detail.locator(".stock-label")).toContainText("Unavailable for PIN 122002");
-  await expect(detail.getByLabel("Rental plan")).toHaveValue("12");
+  await expect(detail.getByRole("radio", { name: "12 months" })).toBeChecked();
   await expect(detail.getByLabel("Finish / variant")).toHaveValue(finish);
   await confirm("201304");
   await expect(page.locator(".product-card").first()).toBeVisible();
@@ -283,7 +283,7 @@ test("a confirmed PIN refreshes catalogue and detail across tabs without losing 
 
 test("checkout checks available windows and returns a pending demo receipt", async ({ page }) => {
   await page.goto("/noida/product/mira-sofa?tenure=12");
-  await page.getByRole("button", { name: "Add to your space" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status")).toContainText("added to your cart");
   await page.getByRole("link", { name: /^Cart/ }).click();
   await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();

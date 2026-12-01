@@ -3,6 +3,8 @@
 import argparse
 import json
 import os
+from collections.abc import Mapping
+from typing import Any
 
 import httpx
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -21,15 +23,7 @@ class OdooProduct(BaseModel):
 product_rows = TypeAdapter(list[OdooProduct])
 
 
-def read_products(
-    client: httpx.Client,
-    base_url: str,
-    database: str,
-    api_key: str,
-    skus: list[str] | None = None,
-    *,
-    product_ids: list[int] | None = None,
-) -> list[OdooProduct]:
+def odoo_endpoint(base_url: str, database: str, api_key: str) -> tuple[httpx.URL, dict[str, str]]:
     try:
         url = httpx.URL(base_url.rstrip("/"))
     except httpx.InvalidURL:
@@ -44,6 +38,36 @@ def read_products(
         raise CatalogCheckError("Use an HTTPS Odoo URL without credentials, a query, or a fragment.")
     if not database.strip() or not api_key.strip():
         raise CatalogCheckError("Set the Odoo database name and a product-read API key.")
+    return url, {"Authorization": f"Bearer {api_key}", "X-Odoo-Database": database}
+
+
+def read_odoo(
+    client: httpx.Client, url: httpx.URL, headers: Mapping[str, str], model: str,
+    method: str, arguments: Mapping[str, Any],
+) -> Any:
+    try:
+        response = client.post(f"{str(url).rstrip('/')}/json/2/{model}/{method}",
+                               headers=headers, json=arguments, follow_redirects=False)
+    except httpx.RequestError:
+        raise CatalogCheckError("Could not reach Odoo. Check the URL, TLS, and network access.") from None
+    if response.status_code != 200:
+        raise CatalogCheckError(f"Odoo {model} read returned HTTP {response.status_code}.")
+    try:
+        return response.json()
+    except ValueError:
+        raise CatalogCheckError("Odoo returned a non-JSON response.") from None
+
+
+def read_products(
+    client: httpx.Client,
+    base_url: str,
+    database: str,
+    api_key: str,
+    skus: list[str] | None = None,
+    *,
+    product_ids: list[int] | None = None,
+) -> list[OdooProduct]:
+    url, headers = odoo_endpoint(base_url, database, api_key)
     if (skus is None) == (product_ids is None):
         raise CatalogCheckError("Select products by SKU or Odoo variant ID.")
     field, keys = ("default_code", skus) if skus is not None else ("id", product_ids)
@@ -53,23 +77,10 @@ def read_products(
         raise CatalogCheckError("Provide non-empty SKUs or positive Odoo variant IDs.")
 
     try:
-        response = client.post(
-            f"{url}/json/2/product.product/search_read",
-            headers={"Authorization": f"Bearer {api_key}", "X-Odoo-Database": database},
-            json={
-                "domain": [["active", "=", True], [field, "in", keys]],
-                "fields": ["id", "default_code", "name"],
-                "limit": len(keys) + 1,
-                "order": "id asc",
-            },
-            follow_redirects=False,
-        )
-    except httpx.RequestError:
-        raise CatalogCheckError("Could not reach Odoo. Check the URL, TLS, and network access.") from None
-    if response.status_code != 200:
-        raise CatalogCheckError(f"Odoo product read returned HTTP {response.status_code}.")
-    try:
-        rows = response.json()
+        rows = read_odoo(client, url, headers, "product.product", "search_read", {
+            "domain": [["active", "=", True], [field, "in", keys]],
+            "fields": ["id", "default_code", "name"], "limit": len(keys) + 1, "order": "id asc",
+        })
         if isinstance(rows, list):
             for row in rows:
                 if isinstance(row, dict) and row.get("default_code") is False:

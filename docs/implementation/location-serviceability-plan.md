@@ -11,8 +11,8 @@ Started 2026-11-27. This is the active LOC record. LOC gates are separate from F
 | LOC-02 Current location | Accepted 2026-11-27 on local evidence | One-shot detection, provider abstraction, independent PIN check, correction, shared quota controls and failure tests. Approved live staging smoke pending |
 | LOC-03 Catalogue | Accepted 2026-11-30 | Persistent confirmed preference, configured cities, optional PIN-aware catalogue/detail queries, stale-response rejection, quote invalidation and cart warnings |
 | LOC-04 Cart and checkout | Accepted 2026-11-30 | Versioned delivery quote/request context, address checks, capacity holds and idempotent lifecycle, fresh transaction checks, and isolated conflict and release tests |
-| LOC-05 Admin and expansion interest | Locally verified, awaiting acceptance | Authorized zone/membership/effective-date/pause/capacity controls, optimistic revision/audit, explicit notification consent and opt-out |
-| LOC-06 Production readiness | Pending LOC-05 acceptance and release dependencies | Full API/browser/DB/contract tests, approved live-provider smoke, performance/load and security evidence, operational quotas/costs, staging/rollback rehearsal. Production changes and deployment require separate approval |
+| LOC-05 Admin and expansion interest | Accepted 2026-12-01 | Authorized zone/membership/effective-date/pause/capacity controls, optimistic revision/audit, explicit notification consent and opt-out |
+| LOC-06 Production readiness | Local evidence accepted 2026-12-01. Live verification blocked | Full API/browser/DB/contract tests, approved live-provider smoke, performance/load and security evidence, operational quotas/costs, staging and rollback rehearsal |
 
 ## Design records
 
@@ -261,3 +261,55 @@ Run `node tests/parity/loc01-verification.mjs` from the repository root in Power
 | Documentation and whitespace | 199 Markdown documents, 20 flows, 109 step documents, local links and whitespace checks passed |
 
 Only fictional contacts and synthetic postal records were exercised. Existing test-run warnings remain. Production identity, reviewed postal data, ingress limits, live contact protection and retention, and the approved notification provider remain release dependencies.
+
+## LOC-06 production readiness · 2026-12-01
+
+LOC-05 accepted. The local rehearsal uses the current worktree, including the existing storefront Figma changes, on disposable PostgreSQL databases and temporary loopback services. Use the following from the repository root in PowerShell.
+
+```powershell
+node tests/parity/loc01-verification.mjs --release-checks
+.\apps\api\.venv\Scripts\python.exe tests/parity/loc02-redis.py
+```
+
+The release rehearsal verifies existing and location browser journeys, fresh and restored migrations, schema drift, guarded downgrade, and a restart with location features disabled after requests and interest have been written. It checks readiness, legacy routes and retained records on the same migrated test database. It then activates a generated 20,004-row synthetic reference using the existing importer and measures 112 PIN checks and 16 mock resolver requests with eight concurrent clients. Measurements go to ignored `.data/loc01/loc06-load.json` and `.data/loc01/loc06-rollback.json`.
+
+### Release controls reviewed
+
+- Existing same-origin checks guard browser writes. Guest preference tokens and demo session cookies use HTTP-only and SameSite Strict, with Secure enabled over HTTPS. The production web profile suppresses demo identity, and the FastAPI foundation rejects production settings. Production identity remains a separate release dependency.
+- Signed quote and request evidence verifies owner, cart revision, signed delivery context, preference revision and fresh stock/capacity. Administrator writes require an administrator and the current company revision. Checkout and legacy workers use separate outboxes for new delivery events.
+- The rehearsal starts Uvicorn with access logging disabled. Geocoding attempt telemetry excludes coordinates, key, URL, raw provider data and client identifier. Before staging, configure ingress and tracing without request bodies or sensitive query strings, and confirm the resulting log data on synthetic requests. Preserve the manual fallback while the provider is disabled or unhealthy.
+- PostgreSQL-backed checks and slots use uncached decisions. The benchmark measures a single local API and its observed database sessions. Staging must measure at intended Cloud Run concurrency, replica count and Cloud SQL pool size, including the shared ingress peer limit, outages and recovery. Keep the proposed staging PIN p95 budget of 150 ms.
+
+### Live release gates
+
+| Gate | Evidence still required |
+| --- | --- |
+| Approved postal data | Approve source, licence and update owner. Derive and review the all-valid-PIN list for Delhi NCT and Gurugram city. Load approved dates and operational slot capacity |
+| Google staging smoke | Approved non-production project, server credential through the secret store, egress restriction, billing and quota ownership, disclosures and approved test coordinates. Report response matches, failure types, latency and actual request counts |
+| Cloud deployment rehearsal | Migration Phase 05 acceptance, approved GCP staging access/region/budget, separately packaged artifacts, private service connectivity, readiness probes, ingress and telemetry review and old-revision rollback on a copy |
+| Commercial workflow | Confirm warehouse mapping, opening stock and rental rates in migration Phase 05. Establish approved Odoo stock reconciliation, physical address verification, payment verification and fulfilment. The local storefront remains request-only |
+| Privacy and messaging | Agree live notification provider, contact protection and retention, plus consent record and audit retention. Enable sending separately |
+
+The default Redis admission ceiling of 100 attempts per UTC day bounds an isolated project's theoretical activity to 3,100 attempts in a 31-day month. That would remain within the published Geocoding free cap if the relevant billing account had no other use of the SKU. Treat the quota as an admission limit rather than a cost forecast. At 80,000 monthly requests, the first-tier illustration is USD 350 on global pricing or USD 15 on eligible India pricing, before taxes and other services. The rehearsal uses zero live calls. Compare staging attempts and quota blocks with the actual billable SKU and account usage before activation. [Global Geocoding pricing](https://developers.google.com/maps/billing-and-pricing/pricing) · [India Geocoding pricing](https://developers.google.com/maps/billing-and-pricing/pricing-india)
+
+### Local verification results
+
+| Check | Actual result |
+| --- | --- |
+| Full release rehearsal, run 1796103406644 | 102 Python tests passed in 7.41 s, zero skipped. All 31 browser journeys passed across 17 baseline, 11 location, one checkout and two administration/interest cases. Feature-dependent cases skipped in the baseline profile ran in the enabled profile |
+| PostgreSQL migration | Fresh and restored copies preserved legacy schema, data and Prisma history. Empty downgrade and re-upgrade, metadata drift check, and populated downgrade guards passed |
+| Local application rollback | Seven HTTP assertions passed after restarting with location flags off. Counts matched before and after for six carts, two requests, one hold, two delivery events and one interest record |
+| Redis quota controls | Passed concurrent per-peer and daily project limits, cooldown and one-probe recovery on an isolated Redis 7 container. Docker Desktop was started and the temporary container was removed |
+| Built web production profile | Temporary loopback `next start` ignored an existing demo-admin cookie and rejected a new demo-admin sign-in with HTTP 403 and no cookie. FastAPI's production-settings rejection is covered by the Python suite |
+| Build and workspace checks | Build, lint, type checks, both contract generators, offline Python dependency-lock validation and unit tests passed. Default unit run returned 8 API passes, 7 DB skips and 2 web passes |
+| Legacy database | All 15 API tests passed on an isolated PostgreSQL database |
+| Documentation and whitespace | 200 Markdown documents, 20 flows and 109 step documents verified. Local links and whitespace checks passed |
+
+The benchmark used PostgreSQL on loopback, 20,004 active synthetic postal rows, three zones, three active mappings, eight concurrent clients and one API process. It completed 128 requests in 542 ms with zero unexpected statuses. Observed burst throughput was 236 requests/s, with eight concurrent database sessions observed across 22 samples. This short burst remained within the local request budget. It does not establish sustained throughput, a Cloud SQL pool size or staging latency.
+
+| Local endpoint | Samples | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| PIN lookup | 112 | 24.54 ms | 105.26 ms | 128.93 ms |
+| Mock reverse geocoding with PIN lookup | 16 | 14.98 ms | 23.08 ms | 23.08 ms |
+
+No application result cache was used. Live Google calls, live provider retries and live quota failures were zero. Provider latency and the account bill remain unmeasured. The existing Vite, Starlette test-client and Next.js image warnings remain. No GCP deployment rehearsal or live provider smoke was run.

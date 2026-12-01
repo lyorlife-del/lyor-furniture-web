@@ -1,4 +1,5 @@
 import { CoverageWithdrawal } from "@/components/coverage-interest";
+import { BrandedText } from "@/components/brand-link";
 
 export const metadata = { title: "Demo terms and policies" };
 export default function Policies() {
@@ -7,7 +8,9 @@ export default function Policies() {
       <div className="business-intro">
         <p className="eyebrow">CLEAR FROM THE BEGINNING</p>
         <h1>About this demo.</h1>
-        <p>LYOR Furniture is currently a local development demonstration.</p>
+        <p>
+          <BrandedText>LYOR Furniture</BrandedText> is currently a local development demonstration.
+        </p>
       </div>
       <div className="panel max-w-3xl">
         <h2>No real transactions.</h2>

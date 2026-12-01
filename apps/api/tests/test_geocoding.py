@@ -80,7 +80,7 @@ def anyio_backend():
     ("circuit", "provider_quota_exceeded"), ("redis_error", "provider_unavailable"),
     ("quota", "provider_quota_exceeded"), ("timeout", "provider_timeout"), ("ok", None),
 ])
-async def test_paid_path(monkeypatch, mode, code):
+async def test_paid_path(monkeypatch, caplog, mode, code):
     config = settings(geocoding_provider="google", serviceability_mode="reference", geocoding_live_enabled=True,
                       google_geocoding_api_key=None if mode == "missing_key" else "test-only",
                       geocoding_redis_url="redis://127.0.0.1:1")
@@ -105,7 +105,8 @@ async def test_paid_path(monkeypatch, mode, code):
     if mode == "timeout":
         fetch.side_effect = httpx.ReadTimeout("sensitive outgoing URL")
     monkeypatch.setattr(provider, "fetch", fetch)
-    point = geo.Coordinates(latitude=1, longitude=2)
+    point = geo.Coordinates(latitude=12.345678, longitude=23.456789)
+    caplog.set_level("INFO", logger="uvicorn.error")
     if code:
         with pytest.raises(LocationError) as error:
             await provider.reverse(point)
@@ -114,6 +115,11 @@ async def test_paid_path(monkeypatch, mode, code):
         assert await provider.reverse(point) == "122002"
     assert fetch.await_count == int(mode in {"ok", "timeout", "quota"})
     assert pipeline.execute.await_count == int(mode == "quota")
+    attempts = [entry.message for entry in caplog.records if entry.message.startswith("geocoding_attempt ")]
+    assert len(attempts) == fetch.await_count
+    if attempts:
+        assert "outcome=" + (code or "success") in attempts[0]
+        assert not any(value in attempts[0] for value in ("test-only", "12.345678", "23.456789", "sensitive outgoing URL"))
 
 
 @pytest.mark.anyio

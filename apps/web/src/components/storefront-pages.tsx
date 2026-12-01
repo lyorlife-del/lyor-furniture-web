@@ -1,12 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BrandedText } from "./brand-link";
 
 export function StorefrontIntro({
   title,
   description,
+  branded = false,
 }: {
   title: string;
   description: string;
+  branded?: boolean;
 }) {
   return (
     <div className="storefront-intro">
@@ -15,7 +18,7 @@ export function StorefrontIntro({
         <span aria-hidden="true">/</span>
         <span aria-current="page">{title}</span>
       </nav>
-      <h1>{title}</h1>
+      <h1>{branded ? <BrandedText>{title}</BrandedText> : title}</h1>
       <p>{description}</p>
     </div>
   );

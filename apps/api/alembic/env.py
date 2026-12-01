@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import NullPool
 
 from app.core.config import load_settings
-from app.db.local import local_fixture_url
+from app.db.local import catalogue_database_url
 from app.db.models import Base
 from app.db.serviceability import metadata as location_metadata
 from app.db.schema import schema_snapshot
@@ -56,7 +56,7 @@ def verify_baseline_stamp(*, ctx, step, heads, run_args):
 if context.is_offline_mode():
     raise RuntimeError("Phase 02 migrations require an online local database")
 
-engine = create_engine(local_fixture_url(load_settings()), poolclass=NullPool)
+engine = create_engine(catalogue_database_url(load_settings()), poolclass=NullPool)
 try:
     with engine.connect() as connection:
         context.configure(

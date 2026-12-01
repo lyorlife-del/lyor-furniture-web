@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.api.v1 import cart, catalog, delivery, enquiries, expansion, location, orders, pricing, serviceability, serviceability_admin, staff
+from app.api.v1 import cart, catalog, delivery, enquiries, expansion, location, odoo, orders, pricing, serviceability, serviceability_admin, staff
 from app.services.serviceability import LocationError
 from app.api.v1.health import router as health_router
 from app.core.config import Settings, load_settings
@@ -20,7 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings if settings is not None else load_settings()
         engine = create_async_engine(
             app.state.settings.psycopg_url(),
-            connect_args={"connect_timeout": 2},
+            connect_args={"connect_timeout": 2, "client_encoding": "UTF8"},
         )
         app.state.engine = engine
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -51,7 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return serviceability.failure(exc)
     for router in (health_router, catalog.router, cart.router, pricing.router,
                    orders.router, enquiries.router, staff.router, serviceability.router, location.router,
-                   delivery.router, expansion.router, serviceability_admin.router):
+                   delivery.router, expansion.router, serviceability_admin.router, odoo.router):
         app.include_router(router, prefix="/api/v1")
     document_legacy_contract(app)
     return app

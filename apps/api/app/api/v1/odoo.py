@@ -1,0 +1,96 @@
+from datetime import UTC, datetime
+from hmac import compare_digest
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Response
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, StringConstraints, field_validator
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.core.errors import ErrorResponse
+from app.db.local import catalogue_database_url
+from app.db.models import Product
+from app.db.serviceability import odoo_versions, product_interests
+from app.integrations.odoo_catalog import CatalogCheckError
+from app.integrations.odoo_events import EventConflict, ProductEvent, apply_event, resolve_event_details
+from .common import AppSettings, Authorization, Db, public_listing
+from .contracts import EnquiryDto, Input
+
+router = APIRouter(tags=["Odoo catalogue"])
+
+
+class EventResult(BaseModel):
+    outcome: str
+    productId: str
+    missing: list[str]
+
+
+@router.post(
+    "/webhooks/odoo/product-template",
+    operation_id="applyOdooProductTemplate",
+    response_model=EventResult,
+    responses={status: {"model": ErrorResponse} for status in (400, 401, 409, 503)},
+    openapi_extra={"security": [{"bearer": []}]},
+)
+async def product_template(event: ProductEvent, db: Db, settings: AppSettings, response: Response,
+                           authorization: Authorization = None):
+    response.headers["Cache-Control"] = "no-store"
+    if not settings.odoo_webhook_secret:
+        raise HTTPException(503, "The Odoo webhook is disabled")
+    secret = settings.odoo_webhook_secret.get_secret_value()
+    if not compare_digest((authorization or "").encode(), ("Bearer " + secret).encode()):
+        raise HTTPException(401, "Webhook authorization required")
+    try:
+        catalogue_database_url(settings)
+    except ValueError:
+        raise HTTPException(503, "The Odoo webhook requires the configured local database") from None
+    details, warning = {}, None
+    if settings.odoo_api_key and event.published:
+        async with db.begin():
+            version = await db.scalar(select(odoo_versions.c.written_at).where(odoo_versions.c.product_id == event.product_id))
+        if version is None or version < event.write_date:
+            try:
+                details = await run_in_threadpool(resolve_event_details, event, settings.odoo_api_key.get_secret_value(), settings.odoo_database)
+            except (CatalogCheckError, OSError, ValueError, KeyError, TypeError):
+                warning = "Odoo details could not be resolved for this event version."
+    try:
+        async with db.begin():
+            outcome, missing = await apply_event(db, event, **details)
+    except EventConflict as error:
+        raise HTTPException(409, str(error)) from None
+    return EventResult(outcome=outcome, productId=event.product_id, missing=missing + ([warning] if warning else []))
+
+
+class ProductInterestInput(Input):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)]
+    consent: bool
+
+    @field_validator("email")
+    @classmethod
+    def valid_email(cls, value):
+        return EnquiryDto.validate_email(value)
+
+
+class InterestSaved(BaseModel):
+    saved: bool = True
+
+
+@router.post("/products/{slug}/availability-interest", operation_id="saveProductAvailabilityInterest",
+             response_model=InterestSaved, status_code=201)
+async def product_interest(slug: str, body: ProductInterestInput, db: Db, settings: AppSettings, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not body.consent:
+        raise HTTPException(400, "Choose consent for this product notification")
+    try:
+        catalogue_database_url(settings)
+    except ValueError:
+        raise HTTPException(503, "Product notifications are unavailable") from None
+    async with db.begin():
+        product = await db.scalar(select(Product).where(Product.slug == slug, *public_listing()).with_for_update(read=True))
+        if (product is None or not product.id.startswith("odoo-live-") or (product.active and product.stock > 0)):
+            raise HTTPException(409, "This product is not accepting availability requests")
+        await db.execute(insert(product_interests).values(
+            product_id=product.id, email=body.email.casefold(), created_at=datetime.now(UTC),
+        ).on_conflict_do_nothing())
+    return InterestSaved()

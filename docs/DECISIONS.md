@@ -33,3 +33,10 @@ Implementation proposals and acceptance evidence: [LOC plan](implementation/loca
 - An approved complete reference is required before unknown PINs can be distinguished from source gaps. Disabled, expired, incomplete, wrong-mode or unreachable data produces an unavailable result, with no fallback to hardcoded eligibility. Synthetic and nonsynthetic references cannot be substituted across modes.
 - The approved Delhi NCT/Gurugram city policy is unchanged. The shipped manifest is synthetic test evidence only. A real source, boundary mapping and verified list are still pending; no geocoding or live booking is enabled by these changes.
 - Configuration activations serialize against readers, retain inactive membership history and increment an audited revision. Reapplying a snapshot creates a new revision, while reference staging is idempotent and immutable by content checksum. Populated downgrade is blocked; application rollback retains the additive tables.
+
+## LOC-06 release verification · 2026-12-01
+
+- Local release evidence uses the configured synthetic reference and a larger generated reference loaded through the same validated importer. Keep the migration acceptance gates independent of the location workstream.
+- Application rollback switches off feature entry points and keeps migrated records. Finish or release outstanding holds and keep consent withdrawal available before a live rollback. Populated-table downgrade remains guarded.
+- Run Uvicorn without raw access logging in the location rehearsal. Record only fixed provider outcomes and elapsed time for admitted Google attempts. Validate staging ingress and trace redaction before enabling the provider.
+- Keep commercial booking, customer identity, live geography and notifications gated by their approved sources and contracts. Local load results do not establish Cloud Run capacity or the production quota.

@@ -102,7 +102,7 @@ test("editorial home loads and connects carousel, wishlist and rental tenure", a
     .getByRole("link", { name: "Check availability & rent" })
     .click();
   await expect(page).toHaveURL(/tenure=12/);
-  await expect(page.getByLabel("Rental plan")).toHaveValue("12");
+  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
   await page.goto("/");
   const search = page.getByRole("searchbox").or(
     page.getByRole("textbox", {
@@ -157,12 +157,12 @@ test("search suggestions, compact pages and the demo account work on mobile", as
   await expect(
     page.getByRole("heading", { name: "Mira three-seat sofa" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Select demo identity" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Welcome to LYOR" }),
-  ).toBeVisible();
-  await page.getByText("Continue with demo account", { exact: true }).click();
-  await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const auth = page.getByRole("dialog", { name: "Welcome back." });
+  await auth.getByRole("button", { name: "Continue with demo account" }).click();
+  await expect(auth).toHaveCount(0);
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("link", { name: "Your orders" }).click();
   await expect(
     page.getByRole("heading", { name: "My Account", exact: true }),
   ).toBeVisible();
@@ -193,9 +193,14 @@ test("unsupported PIN offers enquiry without a delivery promise", async ({
 test("guest cart becomes an owned signed quote and pending demo order", async ({
   page,
 }) => {
-  await page.goto("/noida/product/mira-sofa");
-  await page.getByRole("button", { name: "Add to your space" }).click();
+  await page.goto("/noida/rent?q=sofa");
+  await page.locator(".product-card").filter({ hasText: "Mira three-seat sofa" })
+    .getByRole("link", { name: /Check availability/ }).click();
+  await expect(page).toHaveURL(/mira-sofa.*#rental-options/);
+  await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status")).toContainText("added to your cart");
+  await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
+  await page.screenshot({ path: ".data/screenshots/figma-cart-confirmation-desktop.png" });
   await page
     .getByRole("link", { name: "View your cart and request a quote" })
     .click();
@@ -245,6 +250,83 @@ test("guest cart becomes an owned signed quote and pending demo order", async ({
     page.getByText("unreserved", { exact: true }).first(),
   ).toBeVisible();
 });
+
+test("Figma auth previews preserve the current product selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/noida/product/mira-sofa");
+  await expect(page.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+  await page.getByRole("radio", { name: "12 months" }).check();
+  await page.getByLabel("Quantity", { exact: true }).selectOption("2");
+  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
+  const trigger = page.getByRole("button", { name: "Sign in", exact: true });
+  await trigger.click();
+  const auth = page.getByRole("dialog");
+  await expect(auth.getByRole("heading", { name: "Welcome back." })).toBeFocused();
+  await page.screenshot({ path: ".data/screenshots/figma-sign-in-desktop.png" });
+  await auth.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(auth.getByRole("alert")).toContainText("sample contact and password");
+  await auth.getByRole("button", { name: /Create new account/ }).click();
+  await expect(auth.getByRole("heading", { name: "Make yourself at home." })).toBeVisible();
+  await page.screenshot({ path: ".data/screenshots/figma-sign-up-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.screenshot({ path: ".data/screenshots/figma-sign-up-mobile.png" });
+  await auth.getByLabel("Full name").click();
+  await auth.getByLabel("Email or mobile number").click();
+  await auth.getByLabel(/Password/).click();
+  await auth.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(auth.getByText("No account or password was changed.")).toBeVisible();
+  await auth.getByRole("button", { name: "Back to sign in" }).click();
+  await page.screenshot({ path: ".data/screenshots/figma-sign-in-mobile.png" });
+  await auth.getByRole("button", { name: "Use OTP instead" }).click();
+  await auth.getByLabel("One-time code").fill("123450");
+  await auth.getByRole("button", { name: "Verify code" }).click();
+  await expect(auth.getByRole("alert")).toContainText("123456");
+  await auth.getByLabel("One-time code").fill("123456");
+  await auth.getByRole("button", { name: "Verify code" }).click();
+  await expect(auth).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
+  await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("2");
+  await page.getByRole("button", { name: "Rent now", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Review your rental" });
+  await expect(review.getByText("12 months")).toBeVisible();
+  await review.getByRole("button", { name: "Add selection to cart" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
+  await page.screenshot({ path: ".data/screenshots/figma-cart-confirmation-mobile.png" });
+});
+
+test("product gallery zoom closes and returns focus to the image", async ({ page }) => {
+  await page.goto("/noida/product/mira-sofa");
+  const image = page.getByRole("button", { name: /Zoom in on Mira/ });
+  await image.click();
+  await expect(page.getByRole("dialog", { name: /enlarged view/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(image).toBeFocused();
+});
+
+test("category menu switches variants and restores focus", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Shop by Category" });
+  await trigger.click();
+  const panel = page.getByRole("region", { name: "Bedroom" });
+  await expect(panel.getByRole("link", { name: /The foundation of your bedroom/ })).toBeVisible();
+  await page.screenshot({ path: ".data/screenshots/figma-category-desktop.png" });
+  await page.getByRole("button", { name: "Kids Furniture", exact: true }).hover();
+  await expect(page.getByRole("region", { name: "Kids Furniture" }).getByRole("link", { name: /Kids Beds/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 390, height: 900 });
+  await trigger.click();
+  await page.getByRole("button", { name: "Fitness", exact: true }).click();
+  const fitness = page.getByRole("region", { name: "Fitness" });
+  await expect(fitness.getByRole("heading", { name: "Fitness" })).toBeFocused();
+  await expect(fitness.getByRole("link", { name: /Treadmills/ })).toHaveAttribute("href", "/noida/rent?q=Treadmills");
+  await page.screenshot({ path: ".data/screenshots/figma-category-mobile.png" });
+  await fitness.getByRole("button", { name: "Close category menu" }).click();
+  await expect(trigger).toBeFocused();
+});
 test("catalogue tenure and wishlist carry through to product detail", async ({
   page,
 }) => {
@@ -260,7 +342,7 @@ test("catalogue tenure and wishlist carry through to product detail", async ({
   await expect(card.getByText("Sample rate · 3-month plan")).toBeVisible();
   await card.getByRole("button", { name: "Save Mira three-seat sofa" }).click();
   await card.getByRole("link", { name: "Check availability" }).click();
-  await expect(page.getByLabel("Rental plan")).toHaveValue("3");
+  await expect(page.getByRole("radio", { name: "3 months" })).toBeChecked();
   await page.getByRole("link", { name: "Wishlist", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Mira three-seat sofa" }),

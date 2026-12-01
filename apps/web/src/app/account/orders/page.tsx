@@ -10,6 +10,7 @@ import { money, type DeliveryReceipt, type Order } from "@/lib/types";
 import { deliveryWindowLabel } from "@/lib/delivery-window";
 import { StorefrontIntro } from "@/components/storefront-pages";
 import { DeliveryLocationButton } from "@/components/delivery-location-button";
+import { StorefrontAuth } from "@/components/storefront-auth";
 export default function Orders({
   searchParams,
 }: {
@@ -21,6 +22,7 @@ export default function Orders({
     <section className="section-wrap storefront-page">
       <StorefrontIntro
         title={session ? "My Account" : "Welcome to LYOR"}
+        branded={!session}
         description={session ? "Your saved pieces, delivery preferences and rental requests." : "A simpler way to make yourself at home."}
       />
       {session ? (
@@ -46,6 +48,7 @@ export default function Orders({
           <div>
             <h2>Your home, at your pace.</h2>
             <p className="muted">Save your favorite pieces and keep your rental plans together.</p>
+            <StorefrontAuth trigger={<Button className="mt-4">Sign in or create an account</Button>} />
             <div className="storefront-login-note"><strong>Try a demo account</strong><p>Choose a local demo identity to see the account experience.</p></div>
             <details className="storefront-login-options">
               <Button asChild><summary>Continue with demo account</summary></Button>

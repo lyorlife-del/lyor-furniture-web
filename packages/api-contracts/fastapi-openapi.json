@@ -382,8 +382,19 @@
         "title": "CartDto",
         "type": "object"
       },
-      "CartProductResponse": {
+      "CartListingSummary": {
         "properties": {
+          "available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -417,7 +428,7 @@
           "monthlyPaise",
           "purchasePaise"
         ],
-        "title": "CartProductResponse",
+        "title": "CartListingSummary",
         "type": "object"
       },
       "CartResponse": {
@@ -454,7 +465,7 @@
           },
           "products": {
             "items": {
-              "$ref": "#/components/schemas/CartProductResponse"
+              "$ref": "#/components/schemas/CartListingSummary"
             },
             "title": "Products",
             "type": "array"
@@ -1162,6 +1173,32 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "EventResult": {
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "productId": {
+            "title": "Productid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "productId",
+          "missing"
+        ],
+        "title": "EventResult",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "demo": {
@@ -1257,6 +1294,17 @@
           "createdAt"
         ],
         "title": "InterestRecord",
+        "type": "object"
+      },
+      "InterestSaved": {
+        "properties": {
+          "saved": {
+            "default": true,
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "title": "InterestSaved",
         "type": "object"
       },
       "LineDto": {
@@ -2004,8 +2052,271 @@
         "title": "PricedLineResponse",
         "type": "object"
       },
+      "ProductEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "_action": {
+            "const": "Send Product to LYOR Website",
+            "title": "Action",
+            "type": "string"
+          },
+          "_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "_model": {
+            "const": "product.template",
+            "title": "Model",
+            "type": "string"
+          },
+          "attribute_line_ids": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Attribute Line Ids",
+            "type": "array"
+          },
+          "create_date": {
+            "format": "date-time",
+            "title": "Create Date",
+            "type": "string"
+          },
+          "currency": {
+            "const": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "list_price": {
+            "anyOf": [
+              {
+                "maximum": 21474836.47,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "List Price"
+          },
+          "product_variant_ids": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "maximum": 2147483647.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Product Variant Ids",
+            "type": "array"
+          },
+          "taxes_id": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Taxes Id",
+            "type": "array"
+          },
+          "website_images": {
+            "items": {
+              "$ref": "#/components/schemas/WebsiteImage"
+            },
+            "maxItems": 30,
+            "title": "Website Images",
+            "type": "array"
+          },
+          "write_date": {
+            "format": "date-time",
+            "title": "Write Date",
+            "type": "string"
+          },
+          "x_studio_active": {
+            "title": "X Studio Active",
+            "type": "boolean"
+          },
+          "x_studio_product_description": {
+            "anyOf": [
+              {
+                "maxLength": 15000,
+                "type": "string"
+              },
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Product Description"
+          },
+          "x_studio_product_dimension": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Product Dimension"
+          },
+          "x_studio_publish_to_ecommerce": {
+            "title": "X Studio Publish To Ecommerce",
+            "type": "boolean"
+          },
+          "x_studio_rental_subscription": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Rental Subscription"
+          },
+          "x_studio_rental_subscription_per_month": {
+            "anyOf": [
+              {
+                "maximum": 21474836.47,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "X Studio Rental Subscription Per Month"
+          },
+          "x_studio_security_deposit": {
+            "anyOf": [
+              {
+                "maximum": 21474836.47,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "X Studio Security Deposit"
+          },
+          "x_studio_website_approval_status": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Website Approval Status"
+          },
+          "x_studio_website_display_name": {
+            "anyOf": [
+              {
+                "maxLength": 240,
+                "type": "string"
+              },
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Website Display Name"
+          }
+        },
+        "required": [
+          "_action",
+          "_model",
+          "_id",
+          "id",
+          "display_name",
+          "list_price",
+          "taxes_id",
+          "x_studio_active",
+          "x_studio_security_deposit",
+          "x_studio_publish_to_ecommerce",
+          "x_studio_rental_subscription_per_month",
+          "currency",
+          "attribute_line_ids",
+          "product_variant_ids",
+          "website_images",
+          "create_date",
+          "write_date"
+        ],
+        "title": "ProductEvent",
+        "type": "object"
+      },
+      "ProductInterestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "email": {
+            "maxLength": 150,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "consent"
+        ],
+        "title": "ProductInterestInput",
+        "type": "object"
+      },
       "ProductResponse": {
         "properties": {
+          "availabilityInterest": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availabilityinterest"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -2086,6 +2397,17 @@
           "purchasePaise": {
             "title": "Purchasepaise",
             "type": "integer"
+          },
+          "rentalTerm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rentalterm"
           },
           "slug": {
             "title": "Slug",
@@ -2391,7 +2713,7 @@
           },
           "products": {
             "items": {
-              "$ref": "#/components/schemas/CartProductResponse"
+              "$ref": "#/components/schemas/CartListingSummary"
             },
             "title": "Products",
             "type": "array"
@@ -2556,6 +2878,43 @@
           "monthlyDeltaPaise"
         ],
         "title": "VariantResponse",
+        "type": "object"
+      },
+      "WebsiteImage": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "mimetype": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Mimetype",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 240,
+            "title": "Name",
+            "type": "string"
+          },
+          "src": {
+            "title": "Src",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mimetype",
+          "src"
+        ],
+        "title": "WebsiteImage",
         "type": "object"
       },
       "Window": {
@@ -4541,6 +4900,58 @@
         ]
       }
     },
+    "/api/v1/products/{slug}/availability-interest": {
+      "post": {
+        "operationId": "saveProductAvailabilityInterest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductInterestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Product Interest",
+        "tags": [
+          "Odoo catalogue"
+        ]
+      }
+    },
     "/api/v1/quotes": {
       "post": {
         "operationId": "createQuote",
@@ -5172,6 +5583,82 @@
         "summary": "List Slots",
         "tags": [
           "Delivery"
+        ]
+      }
+    },
+    "/api/v1/webhooks/odoo/product-template": {
+      "post": {
+        "operationId": "applyOdooProductTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Product Template",
+        "tags": [
+          "Odoo catalogue"
         ]
       }
     }

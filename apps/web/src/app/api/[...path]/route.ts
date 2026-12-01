@@ -49,6 +49,8 @@ async function handler(
     return NextResponse.json(selected);
   }
   const headers: Record<string, string> = {};
+  if (process.env.LYOR_STAGING_PROXY_SECRET)
+    headers["X-LYOR-Staging-Proxy"] = process.env.LYOR_STAGING_PROXY_SECRET;
   const identity = jar.get(demoCookie)?.value;
   const preference = path.join("/") === "location-preference";
   let guest = jar.get("lyor-location-guest")?.value;

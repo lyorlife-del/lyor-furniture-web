@@ -21,7 +21,11 @@ def public_product(product: Product) -> dict:
     data = record(product)
     for key in ("stock", "sku", "companyId", "active", "published"):
         del data[key]
-    return {**data, "available": product.stock > 0, "demo": True}
+    available = product.active and product.stock > 0
+    if product.id.startswith("odoo-live-"):
+        data.update(availabilityInterest=not available,
+                    rentalTerm=next((option.get("rentalTerm") for option in product.variants), None))
+    return {**data, "available": available, "demo": True}
 
 
 async def scoped_products(db, products, city):
@@ -77,7 +81,8 @@ async def list_products(query: CatalogQuery, db: Db, settings: AppSettings = Non
     }
 
 
-@router.get("/catalog", operation_id="listCatalog", response_model=CatalogResponse, responses=VALIDATION)
+@router.get("/catalog", operation_id="listCatalog", response_model=CatalogResponse, responses=VALIDATION,
+            response_model_exclude_unset=True)
 async def catalog(query: Annotated[CatalogQuery, Query()], db: Db, request: Request, response: Response, settings: AppSettings):
     params = request.query_params
     repeats = {key: params.getlist(key) for key in params if len(params.getlist(key)) > 1}
@@ -93,7 +98,7 @@ async def catalog(query: Annotated[CatalogQuery, Query()], db: Db, request: Requ
     return await list_products(query, db, settings)
 
 
-@router.get("/products/{slug}", operation_id="getProduct", response_model=ProductResponse)
+@router.get("/products/{slug}", operation_id="getProduct", response_model=ProductResponse, response_model_exclude_unset=True)
 async def product(slug: str, db: Db, request: Request, response: Response, settings: AppSettings, deliveryPin: str | None = None):
     product = await db.scalar(select(Product).where(Product.slug == slug, *public_listing()))
     if product is None:
@@ -107,7 +112,7 @@ async def product(slug: str, db: Db, request: Request, response: Response, setti
     return public_product(product)
 
 
-@router.get("/bundles", operation_id="listBundles", response_model=CatalogResponse)
+@router.get("/bundles", operation_id="listBundles", response_model=CatalogResponse, response_model_exclude_unset=True)
 async def bundles(db: Db):
     return await list_products(CatalogQuery(category="bundles"), db)
 

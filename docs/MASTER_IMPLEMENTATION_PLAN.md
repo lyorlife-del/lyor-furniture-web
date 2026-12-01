@@ -19,6 +19,6 @@ Use the [Odoo staging rollout](odoo/plan/implementation-plan.md) to complete the
 
 ## Location and delivery workstream
 
-The [LOC implementation plan](implementation/location-serviceability-plan.md) tracks the separately gated PIN, current-location and delivery feature. LOC-00 through LOC-02 were accepted on local evidence on 2026-11-27. LOC-03 catalogue and LOC-04 demo checkout were accepted on 2026-11-30. LOC-05 adds authorized zone administration and consented expansion interest. LOC-06 awaits acceptance. The live provider smoke and approved postal data remain pending.
+The [LOC implementation plan](implementation/location-serviceability-plan.md) tracks the separately gated PIN, current-location and delivery feature. LOC-00 through LOC-02 were accepted on local evidence on 2026-11-27. LOC-03 catalogue and LOC-04 demo checkout were accepted on 2026-11-30. LOC-05 zone administration and expansion interest and the LOC-06 local readiness evidence were accepted on 2026-12-01. Live provider and GCP staging evidence remain pending.
 
 The user confirmed on 2026-11-27 that coverage includes all valid PIN codes in Delhi's entire NCT and Gurugram city (Gurgaon). The approved postal source and verified PIN list remain pending; derive the list from that policy after source approval. Existing Noida routes and Odoo preview remain synthetic/local pilot scope. Live stock, payment, identity, production migration and deployment retain their independent release dependencies and approvals.

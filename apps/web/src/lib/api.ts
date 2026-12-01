@@ -29,7 +29,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export async function serverApi<T>(path: string, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(
     (process.env.API_URL ?? "http://127.0.0.1:4000/api/v1") + "/" + path,
-    { cache: "no-store", signal: AbortSignal.timeout(5000), headers },
+    {
+      cache: "no-store", signal: AbortSignal.timeout(5000),
+      headers: { ...headers, ...(process.env.LYOR_STAGING_PROXY_SECRET && {
+        "X-LYOR-Staging-Proxy": process.env.LYOR_STAGING_PROXY_SECRET,
+      }) },
+    },
   );
   if (!response.ok)
     throw new ApiError(

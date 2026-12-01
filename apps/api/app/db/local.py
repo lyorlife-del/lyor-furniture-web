@@ -22,3 +22,14 @@ def local_fixture_url(settings: Settings) -> URL:
     ):
         raise ValueError("Use the local LYOR demo database or an isolated LYOR test database")
     return url.update_query_dict({"hostaddr": "127.0.0.1"})
+
+
+def catalogue_database_url(settings: Settings) -> URL:
+    if settings.environment != "staging":
+        return local_fixture_url(settings)
+    url = settings.psycopg_url()
+    if (url.username, url.database, url.host, url.port) != ("lyor_staging", "lyor_staging", None, None) or dict(url.query) != {
+        "host": "/cloudsql/lyor-furniture-rental:asia-east1:lyor-staging-pg",
+    }:
+        raise ValueError("Use the LYOR staging Cloud SQL socket and database")
+    return url

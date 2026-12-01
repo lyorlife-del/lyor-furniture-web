@@ -3,6 +3,8 @@ import asyncio
 import hashlib
 import json
 import re
+from logging import getLogger
+from time import monotonic
 from typing import Literal, Protocol
 
 import httpx
@@ -14,6 +16,7 @@ from app.core.config import Settings
 from app.services.serviceability import LocationError, PinCheckResponse
 
 MANUAL = "We couldn't determine your PIN code. Please enter it manually."
+logger = getLogger("uvicorn.error")
 
 
 class Coordinates(BaseModel):
@@ -131,7 +134,7 @@ class GoogleGeocodingProvider:
                 if admitted != 1:
                     raise LocationError("provider_quota_exceeded", MANUAL)
                 try:
-                    return await self.fetch(point)
+                    return await self.tracked_fetch(point)
                 except LocationError as exc:
                     if exc.code == "provider_quota_exceeded":
                         async with redis.pipeline(transaction=True) as pipeline:
@@ -142,6 +145,27 @@ class GoogleGeocodingProvider:
             raise LocationError("provider_timeout", MANUAL, 504) from None
         except (RedisError, httpx.HTTPError, ValueError, OSError):
             raise LocationError("provider_unavailable", MANUAL) from None
+
+    async def tracked_fetch(self, point: Coordinates) -> str:
+        started = monotonic()
+        outcome = "success"
+        try:
+            return await self.fetch(point)
+        except LocationError as error:
+            outcome = error.code
+            raise
+        except (TimeoutError, httpx.TimeoutException):
+            outcome = "provider_timeout"
+            raise
+        except asyncio.CancelledError:
+            outcome = "interrupted"
+            raise
+        except Exception:
+            outcome = "provider_error"
+            raise
+        finally:
+            logger.info("geocoding_attempt provider=google outcome=%s elapsed_ms=%.1f",
+                        outcome, (monotonic() - started) * 1000)
 
     async def fetch(self, point: Coordinates) -> str:
         key = self.settings.google_geocoding_api_key

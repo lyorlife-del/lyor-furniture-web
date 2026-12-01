@@ -26,3 +26,4 @@ test-results/
 .venv/
 __pycache__/
 .pytest_cache/
+/apps/web/public/images/odoo-ecommerce/

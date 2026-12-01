@@ -102,6 +102,8 @@ def price_lines(lines: list[dict], products: dict[str, Product], city: str) -> t
     if not lines:
         raise HTTPException(400, "Your cart is empty")
     validate_demand(lines, products, city)
+    if any(line["productId"].startswith("odoo-live-") for line in lines):
+        raise HTTPException(409, "Odoo catalogue checkout requires verified stock allocation and tax calculation. Send an enquiry for a quote.")
     priced = []
     for line in lines:
         product = products[line["productId"]]
