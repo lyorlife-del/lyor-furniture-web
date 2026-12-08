@@ -189,3 +189,17 @@ Verified the updated billing link, published the staging images to Artifact Regi
 ## 2026-12-01 — GitHub Actions for Taiwan staging
 
 Added a deployment on pushes to `main` after legacy and FastAPI verification. The workflow publishes commit-tagged images, checks the candidate storefront revision before routing traffic and uses a scoped Google Cloud federated identity. The local rehearsal passed 111 FastAPI tests, 31 browser journeys and 15 legacy database tests. Both image builds, API contract checks, workflow validation and rollout simulations passed. The first hosted deployment awaits the workflow merge. See the [CI/CD implementation and rollback steps](implementation/phase-06-gcp-staging.md#github-actions-deployment-on-main).
+
+## 2026-12-08 — Odoo Studio catalogue webhook
+
+Added standard Studio template notification support to the authenticated catalogue endpoint, using JSON-2 source reads and the existing versioned projection. Regenerated the FastAPI contract. The supplied archived template stayed hidden, and the regression verified approved variants and images, duplicate and stale handling, and upstream failure using mocks. Passed 112 FastAPI tests, 31 Playwright journeys and 15 legacy database tests. No migration or deployment was required. See the [source mapping, sender requirements and rollback steps](implementation/phase-05-integrations.md#studio-notification-reconciliation--2026-12-08).
+
+Verified Cassie Dining Table template 3619, its four variants, and 17 variant-media links in the live Odoo database using read-only calls. A locally replayed notice imported the current approved listing into a disposable database. Its duplicate was skipped and the listing was visible with ordering unavailable. Variant-level price and media projection and Studio sender delivery remain open. No application code, Odoo records, or shared database records changed during the check. See the [Cassie evidence](implementation/phase-05-integrations.md#cassie-dining-table-source-verification--2026-12-08).
+
+## 2026-12-08 — Durable Odoo galleries and variant catalogue
+
+Added PostgreSQL media storage, a public-listing media route, variant-aware catalogue display, and a reconciliation command for missed notifications and media-only changes. The local sync processed eight Odoo templates and showed three approved listings. Chrome verified Cassie’s images, variant rates and deposits. Passed 112 FastAPI tests, 31 Playwright journeys and 15 legacy database tests. See the [catalogue pipeline, testing and rollback](implementation/phase-05-integrations.md#durable-catalogue-galleries-and-variant-data--2026-12-08).
+
+## 2026-12-08 — Odoo storefront category mapping
+
+Corrected `Living` and `Accessories` category projection and added regression coverage for category filtering and duplicate delivery. Reconciled Harnest Armchair in the local database and verified the Living Room storefront filter. Passed 19 isolated Odoo tests and published the verified API image to Artifact Registry. The hosted catalogue returned HTTP 503 during preflight while the FastAPI service and staging database remain pending. See the [category evidence and rollback](implementation/phase-05-integrations.md#odoo-web-category-projection--2026-12-08).

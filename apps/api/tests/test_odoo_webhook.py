@@ -1,16 +1,19 @@
-﻿from asyncio import SelectorEventLoop
+from asyncio import SelectorEventLoop
+from base64 import b64encode
 from os import getenv
 from uuid import uuid4
 
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
+from pydantic import SecretStr
 from sqlalchemy import func, select, update
 
 from app.core.config import Settings
 from app.db.local import local_fixture_url
 from app.db.models import Product
 from app.db.serviceability import odoo_versions, product_interests
+from app.integrations import odoo_events
 from app.main import create_app
 
 
@@ -104,3 +107,183 @@ async def test_versioned_odoo_webhook_and_saved_cart():
             assert row.stock == 2 and row.published is False
             for table in (odoo_versions, product_interests):
                 assert await db.scalar(select(func.count()).select_from(table).where(table.c.product_id == product_id)) == 1
+
+
+@pytest.mark.anyio
+async def test_studio_notification_reconciles_current_template(monkeypatch):
+    url = getenv("LYOR_PHASE05_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set LYOR_PHASE05_TEST_DATABASE_URL to a disposable PostgreSQL database")
+    secret = "isolated-odoo-webhook-test-secret"
+    settings = Settings(environment="test", demo_mode=True, database_url=url,
+                        quote_secret=secret, odoo_webhook_secret=secret)
+    local_fixture_url(settings)
+    app = create_app(settings)
+    notice = {
+        "_action": "Send Webhook Notification(#NewId_4610)", "_id": 795, "_model": "product.template",
+        "active": False, "attribute_line_ids": [], "create_date": "2024-08-26 15:39:08.506324",
+        "display_name": "Asian PU Matte Delete", "id": 795, "is_product_variant": False,
+        "list_price": 1.0, "product_variant_count": 1, "public_description": False,
+        "x_studio_many2many_field_1kg_1k8gktio3": [], "x_studio_product_description": False,
+        "x_studio_product_dimension": False, "x_studio_publish_to_ecommerce": False,
+        "x_studio_rental_subscription": False, "x_studio_rental_subscription_per_month": 0.0,
+        "x_studio_security_deposit": 0.0, "x_studio_tier": False, "x_studio_variant_payload": False,
+        "x_studio_web_category": False, "x_studio_website_display_name": False,
+    }
+    snapshot = {
+        **notice, "currency_id": [20, "INR"], "categ_id": [5, "Catalogue"],
+        "default_code": False, "product_variant_ids": [802, 803], "taxes_id": [],
+        "product_template_image_ids": [], "image_1920": False, "x_studio_variant": True,
+        "x_studio_active": True, "x_studio_website_approval_status": "approved",
+        "write_date": "2026-12-08 05:00:00",
+    }
+    calls = []
+    template_reads = 0
+    fail_read = False
+    change_during_read = False
+    revision = 1
+
+    def image_bytes(identifier, version=1):
+        return b"\x89PNG\r\n\x1a\n" + f"image-{identifier}-{version}".encode()
+
+    def read_odoo(_client, origin, headers, model, method, arguments):
+        nonlocal template_reads
+        assert str(origin) == odoo_events.ORIGIN
+        assert headers["X-Odoo-Database"] == "lyor-life"
+        assert method == "search_read"
+        calls.append(model)
+        if fail_read:
+            raise odoo_events.CatalogCheckError("Test read failure")
+        if model == "product.template":
+            assert arguments["context"] == {"active_test": False}
+            assert arguments["domain"] == [["id", "=", 795]]
+            template_reads += 1
+            if change_during_read and template_reads % 2 == 0:
+                return [{**snapshot, "write_date": "2026-12-08 05:05:00"}]
+            return [snapshot.copy()]
+        if model == "product.product":
+            ids = arguments["domain"][0][2]
+            if "image_variant_1024" in arguments["fields"]:
+                return [{"id": identifier, "image_variant_1024": False} for identifier in ids]
+            return [{"id": identifier, "display_name": f"Cassie Dining Table {identifier}",
+                     "product_tmpl_id": [795, "Cassie Dining Table"], "active": True,
+                     "x_studio_variant_display_name": "6 seater" if identifier == 802 else "8 seater",
+                     "x_studio_variant_product_desc": "Dining table", "x_studio_variant_product_dimension": False,
+                     "x_studio_variant_rental_subscription": 1200 if identifier == 802 else 0,
+                     "x_studio_variant_security_deposit": 2400 if identifier == 802 else 0,
+                     "product_variant_image_ids": list(range(701, 721)) if identifier == 802 else []}
+                    for identifier in ids]
+        if model == "product.image":
+            return [{"id": identifier, "sequence": identifier, "product_tmpl_id": False,
+                     "product_variant_id": [802, "6 seater"],
+                     "image_1024": b64encode(image_bytes(identifier, revision if identifier == 701 else 1)).decode()}
+                    for identifier in arguments["domain"][0][2]]
+        assert model == "ir.attachment"
+        return [{"id": 501, "datas": b64encode(image_bytes(501)).decode()}]
+
+    monkeypatch.setattr(odoo_events, "read_odoo", read_odoo)
+    monkeypatch.setattr("app.integrations.odoo_media.read_odoo", read_odoo)
+    event_path = "/api/v1/webhooks/odoo/product-template"
+    product_path = "/api/v1/products/odoo-live-795"
+    async with LifespanManager(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                                       base_url="http://test") as client:
+        async def send(**changes):
+            return await client.post(event_path, json={**notice, **changes},
+                                     headers={"Authorization": f"Bearer {secret}"})
+
+        assert (await client.post(event_path, json=notice)).status_code == 401
+        assert (await send(_id=3619)).status_code == 400
+        assert (await send(_model="product.product")).status_code == 400
+        assert (await send()).status_code == 503
+        assert calls == []
+        settings.odoo_api_key = SecretStr("mock-product-read-key")
+
+        response = await send()
+        assert response.status_code == 200
+        assert response.json()["outcome"] == "imported"
+        assert calls == ["product.template"]
+        assert (await client.get(product_path)).status_code == 404
+        assert (await send()).json()["outcome"] == "skipped"
+        minimal = {field: notice[field] for field in ("_action", "_id", "_model")}
+        replay = await client.post(event_path, json=minimal, headers={"Authorization": f"Bearer {secret}"})
+        assert replay.status_code == 200 and replay.json()["outcome"] == "skipped"
+
+        snapshot.update(active=True, x_studio_publish_to_ecommerce=True, write_date="2026-12-08 05:01:00",
+                        x_studio_website_approval_status="draft")
+        assert (await send()).json()["outcome"] == "updated"
+        assert (await client.get(product_path)).status_code == 404
+
+        snapshot.update(x_studio_website_approval_status="Approved", write_date="2026-12-08 05:02:00",
+                        display_name="Cassie Dining Table", x_studio_web_category=[3, "Dining"],
+                        x_studio_many2many_field_1kg_1k8gktio3=[501])
+        assert (await send()).json()["outcome"] == "updated"
+        item = (await client.get(product_path)).json()
+        assert item["category"] == "dining" and item["monthlyPaise"] == 0 and not item["available"]
+        first, second = item["variants"]
+        assert [first["name"], first["monthlyPaise"], first["depositPaise"]] == ["6 seater", 120000, 240000]
+        assert [second["name"], second["monthlyPaise"]] == ["8 seater", 0]
+        assert len(first["images"]) == 20
+        old_image = first["images"][0].replace("/api/", "/api/v1/")
+        image = await client.get(old_image)
+        assert image.status_code == 200 and image.headers["Content-Type"] == "image/png"
+        assert image.content == image_bytes(701)
+        assert item["images"][0].startswith("/api/odoo-images/odoo-live-795/")
+        assert (await send()).json()["outcome"] == "skipped"
+        for source_category, category in (("Living", "living"), ("Accessories", "accessories")):
+            snapshot["x_studio_web_category"] = source_category
+            assert (await send()).json()["outcome"] == "updated"
+            assert (await client.get(product_path)).json()["category"] == category
+            listing = await client.get("/api/v1/catalog", params={"mode": "rent", "city": "noida", "category": category})
+            assert listing.status_code == 200
+            assert "odoo-live-795" in {product["id"] for product in listing.json()["items"]}
+            assert (await send()).json()["outcome"] == "skipped"
+        revision = 2
+        assert (await send()).json()["outcome"] == "updated"
+        assert (await client.get(old_image)).status_code == 404
+        changed = (await client.get(product_path)).json()["variants"][0]["images"][0].replace("/api/", "/api/v1/")
+        assert (await client.get(changed)).content == image_bytes(701, 2)
+        snapshot["x_studio_variant"] = False
+        assert (await send()).json()["outcome"] == "updated"
+        assert len((await client.get(product_path)).json()["variants"]) == 1
+        assert (await client.get(changed)).status_code == 404
+
+        fail_read = True
+        assert (await send()).status_code == 503
+        fail_read = False
+        assert (await client.get(product_path)).status_code == 200
+
+        snapshot.update(write_date="2026-12-08 05:03:00")
+        template_reads = 0
+        change_during_read = True
+        assert (await send()).status_code == 503
+        change_during_read = False
+        assert (await client.get(product_path)).status_code == 200
+        snapshot.update(active=False, write_date="2026-12-08 05:04:00")
+        assert (await send()).json()["outcome"] == "updated"
+        assert (await client.get(product_path)).status_code == 404
+        snapshot.update(active=True, write_date="2026-12-08 05:02:00")
+        assert (await send()).json()["outcome"] == "skipped"
+        async with app.state.sessions() as db:
+            row = await db.get(Product, "odoo-live-795")
+            assert not row.active and not row.published and row.stock == 0
+
+
+def test_web_category_mapping():
+    cases = [
+        ("Bedroom", "bedroom"),
+        ("Dining", "dining"),
+        ("Living", "living"),
+        ("Accessories", "accessories"),
+        ("Storage", "storage"),
+        ("Living room", "living"),
+        ("Work from home", "study"),
+        ("Room bundles", "bundles"),
+        (["Living", "Living"], "living"),
+        ("living_room", "living"),
+        (False, "uncategorized"),
+        (None, "uncategorized"),
+    ]
+    for source, expected in cases:
+        assert odoo_events.web_category(source, template_id=3597, categ_id=(5, "Catalogue")) == expected
+    assert odoo_events.web_category(False, template_id=224, categ_id=(8, "All / Appliances")) == "appliances"
+    assert odoo_events.web_category(False, template_id=1274, categ_id=(5, "Catalogue")) == "storage"

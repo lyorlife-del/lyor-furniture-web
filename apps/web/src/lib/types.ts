@@ -1,6 +1,21 @@
 import type { components } from "@lyor/api-contracts";
 import type { components as FastApi } from "@lyor/api-contracts/fastapi";
-export type Product = components["schemas"]["ProductResponse"] & { availabilityInterest?: boolean | null; rentalTerm?: string | null };
+export type Product = Omit<components["schemas"]["ProductResponse"], "variants"> & {
+  availabilityInterest?: boolean | null;
+  rentalTerm?: string | null;
+  variants: FastApi["schemas"]["VariantResponse"][];
+};
+
+export function catalogueImageIsDynamic(src: string) {
+  return src.startsWith("/api/odoo-images/");
+}
+
+export function odooStartingRent(product: Product) {
+  const rates = product.variants.flatMap(({ monthlyPaise }) =>
+    typeof monthlyPaise === "number" && monthlyPaise > 0 ? [monthlyPaise] : [],
+  );
+  return rates.length ? Math.min(...rates) : product.monthlyPaise;
+}
 export type Line = components["schemas"]["LineDto"];
 export type Cart = Omit<components["schemas"]["CartResponse"], "products"> & {
   products: (components["schemas"]["CartResponse"]["products"][number] & { available?: boolean })[];
@@ -22,6 +37,11 @@ export const categories = [
   { id: "storage", name: "Storage" },
   { id: "bundles", name: "Room bundles" },
 ];
+export function categoryLabel(category: string, bundleLabel = "Room bundles") {
+  if (category === "bundles") return bundleLabel;
+  if (category === "uncategorized") return "Other";
+  return categories.find((item) => item.id === category)?.name ?? category;
+}
 export function money(paise: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",

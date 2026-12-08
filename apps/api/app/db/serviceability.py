@@ -2,7 +2,7 @@
 
 from sqlalchemy import (
     Boolean, CheckConstraint, Column, ForeignKey, ForeignKeyConstraint, Index,
-    Integer, MetaData, Table, Text, UniqueConstraint, text,
+    Integer, LargeBinary, MetaData, Table, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 
@@ -15,6 +15,13 @@ odoo_versions = Table(
     Column("product_id", Text, ForeignKey(Product.__table__.c.id), primary_key=True),
     Column("written_at", TIMESTAMP(timezone=True), nullable=False),
     Column("payload", JSONB, nullable=False),
+)
+odoo_images = Table(
+    "odoo_catalogue_images", metadata,
+    Column("product_id", Text, ForeignKey(Product.__table__.c.id), primary_key=True),
+    Column("digest", Text, primary_key=True),
+    Column("content_type", Text, nullable=False),
+    Column("content", LargeBinary, nullable=False),
 )
 product_interests = Table(
     "product_availability_interests", metadata,

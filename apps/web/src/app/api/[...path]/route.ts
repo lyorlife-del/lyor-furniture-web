@@ -84,6 +84,19 @@ async function handler(
       redirect: "error",
       signal: AbortSignal.timeout(12000),
     });
+    if (request.method === "GET" && path[0] === "odoo-images" && path.length === 3 && response.ok) {
+      const type = response.headers.get("Content-Type");
+      if (type && ["image/jpeg", "image/png", "image/webp"].includes(type)) {
+        return new NextResponse(response.body, {
+          headers: {
+            "Content-Type": type,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+      return NextResponse.json({ message: "Image unavailable" }, { status: 502 });
+    }
     const outgoing = new NextResponse(await response.text(), {
       status: response.status,
       headers: {

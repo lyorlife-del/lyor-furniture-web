@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { catalogueImageIsDynamic } from "@/lib/types";
 import { BrandedText } from "./brand-link";
 
 export function StorefrontIntro({
@@ -41,6 +42,7 @@ export function StorefrontRow({
         <div className="storefront-row-photo">
           <Image
             src={image}
+            unoptimized={catalogueImageIsDynamic(image)}
             alt=""
             fill
             sizes="(max-width: 540px) 96px, 208px"

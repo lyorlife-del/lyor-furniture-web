@@ -131,3 +131,56 @@ Phase 05 still requires verified warehouse coverage, stock reconciliation, appli
 #### Verification
 
 The isolated run `1796119759141` passed all 109 FastAPI tests and all 31 Playwright journeys. The webhook regression exercised the reference payload, first-level versus final approval, duplicate and stale events, exact monetary values, stock-gated cart additions, inactive saved carts, consent and unpublishing. The local live snapshot replay skipped all five records and made no catalogue changes. The separate legacy database run `1796120012084` passed all 15 tests. Build, lint, type checking, workspace unit tests and both contract generators passed. The restricted Windows type-check attempt could not write the ignored TypeScript build metadata. The permitted rerun passed. The workspace unit run skipped seven database-dependent Jest cases which passed in the dedicated database run. External stock, tax allocation, notification delivery and Odoo webhook sender verification are pending.
+
+#### Studio notification reconciliation · 2026-12-08
+
+The same bearer-protected endpoint accepts a standard Studio notification for `product.template`, including action `Send Webhook Notification(#4610)`. Use `_id` as the template identifier. If the notice also includes `id`, the values must match. The receiver reads the current source row with archived records included. The notice can omit the current modification timestamp, approval status, variant IDs and media details because the receiver obtains them through JSON-2. An unavailable read produces HTTP 503 and leaves the existing catalogue projection intact.
+
+A source-archived template is hidden. A source-active template requires the Studio publish flag and final approval to be listed. Published templates use the verified variant IDs and display names, website image attachments, category mapping, template rental rate and deposit. Zero prices do not imply a purchasable rental. The database transaction keeps the stable projection ID, retains stock and historical references, and rejects stale updates through the existing version ledger. A source record that cannot be read, including a possible hard delete, requires source reconciliation. New images use the existing local media path. Shared media delivery and variant-level custom fields remain separate release work.
+
+Standard Odoo 19 Studio delivery sends JSON without an Authorization header and has a one-second response timeout. The receiver requires the existing bearer secret. For a live sender, use an approved authenticated sender or a relay that can validate the sender, acknowledge quickly and retry delivery with the bearer header. The API uses a separate read-only Odoo credential for reconciliation. [Odoo 19 webhook sender source](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_actions.py#L954-L994)
+
+The regression in `apps/api/tests/test_odoo_webhook.py` uses the provided template 795 payload and mocked Odoo JSON-2 responses. The screenshot’s dining template and variant illustrate the desired mapping independently of that payload. No live sender, stock, order, or deployment changes are part of this step.
+
+The disposable run `1796709959520` passed 112 FastAPI tests and 31 Playwright journeys. The focused Odoo suite passed 18 tests and the separate legacy database suite passed 15. Build, lint, type checks, workspace unit tests, contract generation and documentation checks passed. To roll back the receiver code, revert the route handler, event resolver, generated FastAPI contract and related tests. The schema and existing projection IDs require no migration rollback.
+
+#### Cassie Dining Table source verification · 2026-12-08
+
+Authenticated JSON-2 reads verified database `lyor-life` and template `3619` on LYOR Life Odoo. The initial source read showed Draft with Publish to eCommerce off. The local replay and a subsequent source read observed Approved and Publish to eCommerce on at revision `2026-12-08T06:32:22Z`. The Odoo record is active, the Studio active flag is off, and the web category is Dining. The INR template sale price is ₹1, template monthly rent and deposit are ₹0, and the template website attachment relation is empty.
+
+| Variant ID | Variant | Monthly rent | Deposit | Extra variant media records |
+| --- | --- | --- | --- | --- |
+| 30255 | 6 seater, Brown | ₹1,200 | ₹2,400 | 5 |
+| 30256 | 6 seater, Green | ₹1,200 | ₹2,400 | 6 |
+| 30257 | 8 seater, Brown | ₹0 | ₹0 | 2 |
+| 30258 | 8 seater, Green | ₹0 | ₹0 | 4 |
+
+The variant amounts come from `x_studio_variant_rental_subscription` and `x_studio_variant_security_deposit`. Extra variant images use `product.product.product_variant_image_ids` and point to `product.image`. The read verified the relations and amounts. The current website projection uses template-level amounts and template attachments, so projecting Cassie’s priced variants and their media requires additional mapping. The sender or relay test also remains open. No Odoo record was changed.
+
+The actual-source replay used disposable PostgreSQL and a local ASGI client. An unsigned notification returned 401. The authenticated notification resolved the live source and imported `odoo-live-3619` with all four variant IDs. The duplicate returned `skipped` and the version ledger contained one row. Public product detail returned 200 in the disposable preview. The projection remained inactive for ordering and had zero stock. The resolver found zero template website images. The variant media check counted linked records without downloading their image bytes. Studio delivery to a deployed environment was outside this test.
+
+For the local storefront, restarted FastAPI on port 4164 and synced template 3619 into the local catalogue. The webhook and product detail each returned HTTP 200. The Next.js rentals page rendered Cassie with four variants, unavailable ordering, and zero template images. The Cloud Run project lists the storefront in Taiwan and has no Cloud SQL instance listed. The hosted API and database rollout remain separate.
+
+#### Durable catalogue galleries and variant data · 2026-12-08
+
+Studio notices accept both numeric action IDs and `#NewId_4610`-style IDs. The receiver reads the current template rather than trusting the notice fields. An active template with `x_studio_publish_to_ecommerce` checked is synced. Final website approval remains the public display gate, and unchecking the field or archiving the template hides it. Studio Active still affects ordering separately from the public listing.
+
+With `x_studio_variant` enabled, the resolver loads all active variants. It uses each variant’s Studio name, description, dimensions, rent and deposit, its main variant image, and linked `product.image` rows. An unchecked variant flag produces one base option when Odoo supplies an active variant. Template website attachments and standard product images are included, with the main template photo used when no template gallery is configured. The template card can use variant photos if the template has no photo.
+
+Alembic revision `0007_odoo_images` adds `odoo_catalogue_images`. It stores raster bytes and MIME types by product and SHA-256 digest. Fetches validate product ownership, image format, bounded file and gallery sizes, and the template revision. The transaction commits the catalog projection, variant details, media and revision together. A failed fetch leaves the prior projection visible. A duplicate skips the write. Media-only changes reconcile at the same template timestamp when the current-source projection differs. The Next.js proxy streams images for public listings and unpublishing removes their public access.
+
+Run `python -m app.integrations.odoo_reconcile --template-id 3619` with the FastAPI environment to reconcile one template. Omit the ID for one full reconciliation of published Odoo and previously tracked templates. The command supports a scheduled job for missed webhooks and edits made directly on variants or media. Live delivery still requires the authenticated Studio relay or a scheduler, the deployed FastAPI service, and migrated Cloud SQL. The API key belongs on the FastAPI service or reconciliation job.
+
+The variant values are catalogue display data. Odoo checkout, authoritative stock allocation and native sender verification retain their separate release gates. For rollback, revert the code and keep populated media rows. The new migration blocks downgrade of a populated image table.
+
+Disposable verification `1796715570357` passed 112 FastAPI tests and 31 Playwright journeys. The focused Odoo suite passed 18 tests, including a 20-image gallery, binary responses, a same-revision image update, duplicate handling, variant flag changes, and hiding an archived product. The separate legacy database suite passed 15 tests. Build, lint, type checks, unit tests, both contract generators and documentation checks passed after correcting a frontend variant typing error.
+
+Applied the additive migration to the existing local demo database and reconciled eight live Odoo templates with read-only source calls. Three approved products became visible. Cassie uses 13 unique image blobs across its product and variant galleries. Chrome verified the listing card, switching between Cassie variants, image decoding, ₹1,200 rent and ₹2,400 deposit for the priced variant, and Rate on request for an unpriced variant. No Odoo record or hosted infrastructure changed.
+
+#### Odoo web category projection · 2026-12-08
+
+Odoo returned `Living` for Harnest Armchair (3597). The earlier mapper recognized `Living room` and fell back to `uncategorized` for `Living`, which the storefront displayed as Other. The resolver now maps both spellings to `living` and maps `Accessories` to `accessories`. Reconcile an existing listing by template ID to update its category at the same Odoo revision. A repeat reconciliation skips the unchanged projection.
+
+Read-only Odoo calls confirmed that Nordic Bed, Harnest Armchair and Cassie Dining Table were all approved and published, so all three appear under All rentals. A single-template reconciliation updated Harnest in local PostgreSQL. The Living Room filter returned it through FastAPI and the Next.js page rendered it with HTTP 200. This correction adds no API contract or database schema changes. To roll back, restore the previous mapper and reconcile any affected template again.
+
+The isolated Odoo suite passed 19 tests. A Linux FastAPI image passed its category smoke check and was published to the Taiwan Artifact Registry as `fastapi:odoo-category-20261208` with digest `sha256:379e9b061b74d708f8064561d53f0d09529dfb498e326efb6d4ee75c92bba925`. Cloud Run lists the web service only, and the project Cloud SQL inventory is empty. The hosted catalogue proxy returned HTTP 503. Serving and verifying the image still requires the approved staging database and FastAPI rollout in [Phase 06](phase-06-gcp-staging.md).

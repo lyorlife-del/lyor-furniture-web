@@ -2857,15 +2857,114 @@
         "title": "SlotChange",
         "type": "object"
       },
+      "StudioProductNotification": {
+        "properties": {
+          "_action": {
+            "maxLength": 240,
+            "pattern": "^.+\\(#(?:NewId_)?[0-9]+\\)$",
+            "title": "Action",
+            "type": "string"
+          },
+          "_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "_model": {
+            "const": "product.template",
+            "title": "Model",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          }
+        },
+        "required": [
+          "_action",
+          "_model",
+          "_id"
+        ],
+        "title": "StudioProductNotification",
+        "type": "object"
+      },
       "VariantResponse": {
         "properties": {
+          "depositPaise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depositpaise"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
           "id": {
             "title": "Id",
             "type": "string"
           },
+          "images": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
           "monthlyDeltaPaise": {
             "title": "Monthlydeltapaise",
             "type": "integer"
+          },
+          "monthlyPaise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthlypaise"
           },
           "name": {
             "title": "Name",
@@ -5593,7 +5692,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProductEvent"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StudioProductNotification"
+                  }
+                ],
+                "title": "Event"
               }
             }
           },

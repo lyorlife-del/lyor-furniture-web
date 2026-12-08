@@ -2,7 +2,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_serializer
 from pydantic_core import PydanticCustomError
 
 Mode = Literal["rent", "buy"]
@@ -148,6 +148,15 @@ class VariantResponse(BaseModel):
     id: str
     name: str
     monthlyDeltaPaise: int
+    monthlyPaise: int | None = None
+    depositPaise: int | None = None
+    description: str | None = None
+    dimensions: str | None = None
+    images: list[str] | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        return {key: value for key, value in handler(self).items() if value is not None}
 
 
 class ComponentResponse(BaseModel):

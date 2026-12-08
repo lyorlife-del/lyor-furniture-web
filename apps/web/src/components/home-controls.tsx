@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { money, rentalPrice } from "@/lib/types";
+import { catalogueImageIsDynamic, money, rentalPrice } from "@/lib/types";
 import { useStore } from "./store-provider";
 import { WishlistButton } from "./wishlist";
 
@@ -229,6 +229,7 @@ function RentalCards({
               <Link href={target} aria-label={name}>
                 {photo ? <Image
                   src={photo}
+                  unoptimized={catalogueImageIsDynamic(photo)}
                   alt=""
                   fill
                   sizes={

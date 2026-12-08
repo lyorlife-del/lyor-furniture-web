@@ -6,7 +6,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CheckCircle2, Minus, Plus, X } from "lucide-react";
 import { Button } from "@lyor/ui";
 import {
-  categories,
+  categoryLabel,
+  catalogueImageIsDynamic,
   money,
   rentalPrice,
   rentalTenures,
@@ -42,11 +43,7 @@ export function ProductDetails({
   const fromOdoo = product.id.startsWith("odoo-live-");
   const canBuy = product.purchasePaise > 0;
   const sourceTenure = rentalTenures.find(months => product.rentalTerm?.match(new RegExp(`^${months} months?$`, "i")));
-  const photos = [
-    ...new Set([product.image, ...product.images].filter(Boolean)),
-  ];
   const [photoIndex, setPhotoIndex] = useState(0);
-  const photo = photos[photoIndex];
   const [mode, setMode] = useState(canBuy ? initialMode : "rent"),
     [tenure, setTenure] = useState(sourceTenure ?? initialTenure),
     [quantity, setQuantity] = useState(1),
@@ -55,26 +52,29 @@ export function ProductDetails({
     [error, setError] = useState(""),
     [added, setAdded] = useState(false),
     [review, setReview] = useState(false);
-  const category =
-    categories.find((item) => item.id === product.category)?.name ??
-    product.category;
+  const selectedVariant = product.variants.find((option) => option.id === variant);
+  const variantPhotos = selectedVariant?.images ?? [];
+  const photos = [...new Set(variantPhotos.length ? variantPhotos : [product.image, ...product.images].filter(Boolean))];
+  const photo = photos[photoIndex] ?? photos[0];
+  const monthlyPaise = selectedVariant?.monthlyPaise ?? product.monthlyPaise;
+  const depositPaise = selectedVariant?.depositPaise ?? product.depositPaise;
+  const category = categoryLabel(product.category);
   const unitPrice =
     mode === "buy"
       ? product.purchasePaise
       : pilot || fromOdoo
-        ? product.monthlyPaise
+        ? monthlyPaise
         : rentalPrice(
             {
               monthlyPaise:
                 product.monthlyPaise +
-                (product.variants.find((item) => item.id === variant)
-                  ?.monthlyDeltaPaise ?? 0),
+                (selectedVariant?.monthlyDeltaPaise ?? 0),
             },
             tenure,
           );
   const canAdd =
     !busy && !refreshing && product.available && cartState.status === "ready"
-      && (!fromOdoo || mode === "buy" || Boolean(sourceTenure && product.monthlyPaise > 0));
+      && (!fromOdoo || mode === "buy" || Boolean(sourceTenure && monthlyPaise > 0));
   const availability = fromOdoo
     ? product.available ? "Available" : "Currently unavailable"
     : refreshing
@@ -142,6 +142,7 @@ export function ProductDetails({
                 >
                   <Image
                     src={photo}
+                    unoptimized={catalogueImageIsDynamic(photo)}
                     alt={product.name}
                     fill
                     priority
@@ -165,6 +166,7 @@ export function ProductDetails({
                     <div className="detail-zoom-viewport" tabIndex={0}>
                       <Image
                         src={photo}
+                        unoptimized={catalogueImageIsDynamic(photo)}
                         alt={product.name}
                         width={1600}
                         height={1200}
@@ -194,7 +196,7 @@ export function ProductDetails({
                   aria-label={`Show product photo ${index + 1}`}
                   onClick={() => setPhotoIndex(index)}
                 >
-                  <Image src={image} alt="" fill sizes="76px" />
+                  <Image src={image} unoptimized={catalogueImageIsDynamic(image)} alt="" fill sizes="76px" />
                 </button>
               ))}
             </div>
@@ -255,10 +257,10 @@ export function ProductDetails({
               {mode === "rent" && (!fromOdoo || unitPrice > 0) ? <small> / month</small> : null}
             </p>
           </div>
-          {mode === "rent" && !fromOdoo ? (
+          {mode === "rent" && (!fromOdoo || monthlyPaise > 0) ? (
             <div className="detail-deposit">
               <span>Indicative refundable deposit</span>
-              <strong>{money(product.depositPaise)}</strong>
+              <strong>{money(depositPaise)}</strong>
             </div>
           ) : null}
           <p className="product-meta">
@@ -268,6 +270,18 @@ export function ProductDetails({
               ? "Pilot monthly rate before GST and logistics."
               : "Indicative demo price. Final charges come from a server quote in your cart."}
           </p>
+          {product.variants.length && (!fromOdoo || product.variants.length > 1) ? (
+            <div>
+              <label htmlFor="variant">Finish / variant</label>
+              <select id="variant" value={variant} onChange={(event) => {
+                setVariant(event.target.value);
+                setPhotoIndex(0);
+                setAdded(false);
+              }}>
+                {product.variants.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </div>
+          ) : null}
           {fromOdoo && !product.available ? (
             product.availabilityInterest ? <ProductAvailabilityInterest key={product.id} slug={product.slug} /> : (
               <p className="notice mt-4">Currently unavailable for this delivery location. <DeliveryLocationButton /></p>
@@ -282,23 +296,6 @@ export function ProductDetails({
           ) : (
             <>
               <div className="field-row">
-                <div>
-                  <label htmlFor="variant">Finish / variant</label>
-                  <select
-                    id="variant"
-                    value={variant}
-                    onChange={(e) => {
-                      setVariant(e.target.value);
-                      setAdded(false);
-                    }}
-                  >
-                    {product.variants.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
                 <div>
                   <label htmlFor="quantity">Quantity</label>
                   <div className="detail-quantity">
@@ -414,7 +411,7 @@ export function ProductDetails({
                         <div className="detail-review-product">
                           {photo ? (
                             <div>
-                              <Image src={photo} alt="" fill sizes="104px" />
+                              <Image src={photo} unoptimized={catalogueImageIsDynamic(photo)} alt="" fill sizes="104px" />
                             </div>
                           ) : null}
                           <h3>{product.name}</h3>
@@ -434,7 +431,7 @@ export function ProductDetails({
                           </div>
                           <div>
                             <dt>Indicative refundable deposit</dt>
-                            <dd>{money(product.depositPaise * quantity)}</dd>
+                            <dd>{money(depositPaise * quantity)}</dd>
                           </div>
                         </dl>
                         <p className="detail-review-delivery">
@@ -508,7 +505,7 @@ export function ProductDetails({
       <div className="detail-information">
         <div>
           <h2>About this piece</h2>
-          <p>{product.description}</p>
+          <p>{selectedVariant?.description || product.description}</p>
         </div>
         <div className="detail-specs">
           {product.components.length ? (
@@ -538,7 +535,7 @@ export function ProductDetails({
               <dt>Material</dt>
               <dd>{product.material || "Pending"}</dd>
               <dt>Dimensions</dt>
-              <dd>{product.dimensions || "Pending"}</dd>
+              <dd>{selectedVariant?.dimensions || product.dimensions || "Pending"}</dd>
               <dt>Finish</dt>
               <dd>{product.color || "Pending"}</dd>
             </dl>

@@ -13,7 +13,7 @@ from app.db.fixtures import DEMO_PRODUCTS, PILOT_PRODUCTS
 from app.db.local import local_fixture_url
 from app.db.models import Product
 from app.integrations.odoo_events import (
-    ORIGIN, EventConflict, ProductEvent, apply_event, cached_images, catalogue_category, lock_template,
+    ORIGIN, EventConflict, ProductEvent, apply_event, cached_images, lock_template, web_category,
 )
 
 
@@ -50,7 +50,7 @@ def prepared(snapshot):
         event = ProductEvent.model_validate(events)
         if cached_images(event, image_map)[1]:
             raise ValueError(f"One or more images for template {template_id} failed verification.")
-        category = catalogue_category(template_id, row["categ_id"])
+        category = web_category(row.get("x_studio_web_category"), template_id=template_id, categ_id=row["categ_id"])
         result.append((event, dict(category=category, variants=snapshot["variants"][str(template_id)],
                                    image_map=image_map, taxes=snapshot.get("taxDetails", []))))
     if len({event.id for event, _ in result}) != len(result):

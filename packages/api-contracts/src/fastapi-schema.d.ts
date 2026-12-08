@@ -1746,12 +1746,36 @@ export interface components {
             /** Zoneid */
             zoneId: string;
         };
+        /** StudioProductNotification */
+        StudioProductNotification: {
+            /** Action */
+            _action: string;
+            /** Id */
+            _id: number;
+            /**
+             * Model
+             * @constant
+             */
+            _model: "product.template";
+            /** Id */
+            id?: number | null;
+        };
         /** VariantResponse */
         VariantResponse: {
+            /** Depositpaise */
+            depositPaise?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Dimensions */
+            dimensions?: string | null;
             /** Id */
             id: string;
+            /** Images */
+            images?: string[] | null;
             /** Monthlydeltapaise */
             monthlyDeltaPaise: number;
+            /** Monthlypaise */
+            monthlyPaise?: number | null;
             /** Name */
             name: string;
         };
@@ -3537,7 +3561,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProductEvent"];
+                "application/json": components["schemas"]["ProductEvent"] | components["schemas"]["StudioProductNotification"];
             };
         };
         responses: {

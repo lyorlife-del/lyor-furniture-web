@@ -22,7 +22,7 @@ FIELDS = [
     "id", "active", "display_name", "default_code", "categ_id", "currency_id", "product_variant_ids",
     PUBLISH, "x_studio_website_approval_status", "x_studio_website_display_name",
     "x_studio_product_description", "x_studio_product_dimension", RATE,
-    "x_studio_rental_subscription", IMAGES,
+    "x_studio_rental_subscription", IMAGES, "x_studio_web_category",
 ]
 RELEASE_FIELDS = [
     "list_price", "taxes_id", "x_studio_active", "x_studio_security_deposit",
@@ -48,6 +48,7 @@ class WebsiteTemplate(BaseModel):
     x_studio_rental_subscription_per_month: FiniteFloat | StrictBool
     x_studio_rental_subscription: str | tuple[PositiveInt, str] | PositiveInt | StrictBool
     x_studio_many2many_field_1kg_1k8gktio3: list[PositiveInt]
+    x_studio_web_category: str | tuple[PositiveInt, str] | PositiveInt | StrictBool | None = None
     list_price: FiniteFloat | None = None
     taxes_id: list[PositiveInt] = []
     x_studio_active: StrictBool | None = None

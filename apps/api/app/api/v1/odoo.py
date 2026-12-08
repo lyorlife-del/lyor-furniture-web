@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from hmac import compare_digest
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Path, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, StringConstraints, field_validator
 from sqlalchemy import select
@@ -11,9 +11,12 @@ from sqlalchemy.dialects.postgresql import insert
 from app.core.errors import ErrorResponse
 from app.db.local import catalogue_database_url
 from app.db.models import Product
-from app.db.serviceability import odoo_versions, product_interests
+from app.db.serviceability import odoo_images, odoo_versions, product_interests
 from app.integrations.odoo_catalog import CatalogCheckError
-from app.integrations.odoo_events import EventConflict, ProductEvent, apply_event, resolve_event_details
+from app.integrations.odoo_events import (
+    EventConflict, ProductEvent, StudioProductNotification, apply_event, resolve_event_details,
+    sync_studio_notification,
+)
 from .common import AppSettings, Authorization, Db, public_listing
 from .contracts import EnquiryDto, Input
 
@@ -33,7 +36,7 @@ class EventResult(BaseModel):
     responses={status: {"model": ErrorResponse} for status in (400, 401, 409, 503)},
     openapi_extra={"security": [{"bearer": []}]},
 )
-async def product_template(event: ProductEvent, db: Db, settings: AppSettings, response: Response,
+async def product_template(event: ProductEvent | StudioProductNotification, db: Db, settings: AppSettings, response: Response,
                            authorization: Authorization = None):
     response.headers["Cache-Control"] = "no-store"
     if not settings.odoo_webhook_secret:
@@ -46,7 +49,19 @@ async def product_template(event: ProductEvent, db: Db, settings: AppSettings, r
     except ValueError:
         raise HTTPException(503, "The Odoo webhook requires the configured local database") from None
     details, warning = {}, None
-    if settings.odoo_api_key and event.published:
+    if isinstance(event, StudioProductNotification):
+        if not settings.odoo_api_key:
+            raise HTTPException(503, "The Odoo Studio receiver requires a product-read API key")
+        try:
+            outcome, missing = await sync_studio_notification(
+                db, event, settings.odoo_api_key.get_secret_value(), settings.odoo_database,
+            )
+        except (CatalogCheckError, OSError, ValueError, KeyError, TypeError):
+            raise HTTPException(503, "Could not reconcile the Odoo template. Retry the notification.") from None
+        except EventConflict as error:
+            raise HTTPException(409, str(error)) from None
+        return EventResult(outcome=outcome, productId=f"odoo-live-{event.event_id}", missing=missing)
+    elif settings.odoo_api_key and event.published:
         async with db.begin():
             version = await db.scalar(select(odoo_versions.c.written_at).where(odoo_versions.c.product_id == event.product_id))
         if version is None or version < event.write_date:
@@ -60,6 +75,22 @@ async def product_template(event: ProductEvent, db: Db, settings: AppSettings, r
     except EventConflict as error:
         raise HTTPException(409, str(error)) from None
     return EventResult(outcome=outcome, productId=event.product_id, missing=missing + ([warning] if warning else []))
+
+
+@router.get("/odoo-images/{product_id}/{digest}", include_in_schema=False)
+async def catalogue_image(
+    product_id: Annotated[str, Path(pattern=r"^odoo-live-[1-9][0-9]{0,9}$")],
+    digest: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")],
+    db: Db,
+):
+    image = (await db.execute(select(odoo_images.c.content_type, odoo_images.c.content)
+                              .join(Product, Product.id == odoo_images.c.product_id)
+                              .where(Product.id == product_id, odoo_images.c.digest == digest,
+                                     *public_listing()))).one_or_none()
+    if image is None:
+        raise HTTPException(404, "Image not found")
+    return Response(image.content, media_type=image.content_type,
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 class ProductInterestInput(Input):

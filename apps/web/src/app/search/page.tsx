@@ -4,7 +4,13 @@ import { StorefrontIntro, StorefrontRow } from "@/components/storefront-pages";
 import { WishlistButton } from "@/components/wishlist";
 import { serverApi } from "@/lib/api";
 import { readCatalogLocation } from "@/lib/catalog-location";
-import { categories, money, type Product } from "@/lib/types";
+import {
+  categories,
+  categoryLabel,
+  money,
+  odooStartingRent,
+  type Product,
+} from "@/lib/types";
 
 export const metadata = { title: "Search furniture" };
 
@@ -86,11 +92,9 @@ export default async function SearchPage({
         <div className="storefront-rows">
           {results.items.map((product) => {
             const href = `/noida/product/${product.slug}?mode=${mode}`;
-            const group = categories.find(
-              (item) => item.id === product.category,
-            )?.name;
+            const group = categoryLabel(product.category);
             const price = money(
-              mode === "rent" ? product.monthlyPaise : product.purchasePaise,
+              mode === "rent" ? odooStartingRent(product) : product.purchasePaise,
             );
             return (
               <StorefrontRow

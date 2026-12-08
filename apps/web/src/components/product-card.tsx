@@ -2,7 +2,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@lyor/ui";
 import {
+  categoryLabel,
   money,
+  catalogueImageIsDynamic,
+  odooStartingRent,
   rentalPrice,
   type Product,
   type RentalTenure,
@@ -25,7 +28,8 @@ export function ProductCard({
   const price =
     mode === "buy"
       ? product.purchasePaise
-      : pilot || fromOdoo
+      : fromOdoo ? odooStartingRent(product)
+      : pilot
         ? product.monthlyPaise
         : rentalPrice(product, tenure);
   return (
@@ -35,6 +39,7 @@ export function ProductCard({
           {product.image ? (
             <Image
               src={product.image}
+              unoptimized={catalogueImageIsDynamic(product.image)}
               alt={product.name}
               fill
               sizes="(max-width: 640px) 85vw, (max-width: 1000px) 45vw, 25vw"
@@ -63,7 +68,7 @@ export function ProductCard({
           {product.category === "bundles"
             ? "Room bundle"
             : product.material.split(" · ")[0] ||
-              (product.category === "uncategorized" ? "Other" : product.category)}
+              categoryLabel(product.category, "Room bundle")}
         </p>
         <Link href={target}>
           <h3>{product.name}</h3>
