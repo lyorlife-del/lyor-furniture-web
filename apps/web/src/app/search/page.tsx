@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "@lyor/ui";
 import { StorefrontIntro, StorefrontRow } from "@/components/storefront-pages";
 import { WishlistButton } from "@/components/wishlist";
-import { serverApi } from "@/lib/api";
+import { serverApi } from "@/lib/server-api";
 import { readCatalogLocation } from "@/lib/catalog-location";
 import {
   categories,

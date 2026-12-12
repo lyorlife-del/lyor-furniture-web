@@ -203,3 +203,23 @@ Added PostgreSQL media storage, a public-listing media route, variant-aware cata
 ## 2026-12-08 — Odoo storefront category mapping
 
 Corrected `Living` and `Accessories` category projection and added regression coverage for category filtering and duplicate delivery. Reconciled Harnest Armchair in the local database and verified the Living Room storefront filter. Passed 19 isolated Odoo tests and published the verified API image to Artifact Registry. The hosted catalogue returned HTTP 503 during preflight while the FastAPI service and staging database remain pending. See the [category evidence and rollback](implementation/phase-05-integrations.md#odoo-web-category-projection--2026-12-08).
+
+## 2026-12-09 — Staging FastAPI and initial Odoo catalogue
+
+Verified the successful Cloud SQL staging migration and corrected the FastAPI revision's service identity. Authenticated database readiness returned HTTP 200 and anonymous requests returned HTTP 403. Ran the initial Odoo reconciliation and retried one failed template successfully. The staging API showed three approved pilot products and returned Harnest under Living, plus Cassie's four variants and a stored image. The hosted storefront proxy still returned HTTP 503. See the [staging deployment evidence](implementation/phase-06-gcp-staging.md#staging-database-private-api-and-first-odoo-import).
+
+## 2026-12-09 — Storefront connection to the private staging API
+
+Added Cloud Run identity tokens to server-rendered catalogue requests and the storefront API proxy. Verified catalogue, product variant and image responses in a tagged Cloud Run revision, plus the anonymous admin denial. Desktop and mobile Chrome checks passed. Promoted the verified revision and confirmed the three approved products and a stored image on the staging storefront. See the [configuration and rollback](implementation/phase-06-gcp-staging.md#connect-the-staging-storefront-to-fastapi).
+
+## 2026-12-09 — Odoo publication and variant switches
+
+Added the optional Odoo variant flag to the FastAPI contract and verified visibility and media transitions in the isolated database. The storefront now displays the picker even for one enabled variant and keeps template photos visible when variants are disabled. The updated GCP staging services and recurring reconciliation use current Odoo values. See the [approval rule and verification](implementation/phase-05-integrations.md#publication-and-variant-switches--2026-12-09).
+
+## 2026-12-09 — GitHub Actions rollout for the full staging catalogue
+
+Expanded the main-branch deployment workflow to update FastAPI, the storefront and the Odoo reconciliation job by image digest. Added authenticated API, catalogue and image checks and rollback of traffic and the job image. Actionlint, Bash syntax validation and nine mocked rollout scenarios passed. Granted the existing federated deployer access to the staging API and job using their existing runtime account. The live Odoo flags release was deployed manually. The hosted workflow awaits a merge to `main`. See the [staging rollout procedure](implementation/phase-06-gcp-staging.md#github-actions-rollout-for-the-api-and-odoo-job).
+
+## 2026-12-09 — Odoo Active availability status
+
+Added the `catalogueActive` response field and connected the home page, catalogue cards and product details to the Odoo Active checkbox. Verified Available display at zero checkout stock while preserving checkout eligibility checks. Deployed to GCP staging after desktop and mobile smoke checks. See the [source mapping and verification](implementation/phase-05-integrations.md#odoo-active-and-storefront-availability--2026-12-09).

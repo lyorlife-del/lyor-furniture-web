@@ -53,6 +53,7 @@ class ProductEvent(BaseModel):
     x_studio_active: StrictBool
     x_studio_security_deposit: Money
     x_studio_publish_to_ecommerce: StrictBool
+    x_studio_variant: StrictBool | None = None
     x_studio_website_approval_status: Label | Literal[False] | None = None
     x_studio_website_display_name: Label | Literal[False] | None = None
     x_studio_product_description: Annotated[str, StringConstraints(max_length=15000)] | Literal[False] | None = None
@@ -257,7 +258,7 @@ def resolve_studio_notification(notification: StudioProductNotification, key: st
             if values.get(field) is False:
                 values[field] = 0
         event = ProductEvent.model_validate(values)
-        if not event.x_studio_publish_to_ecommerce:
+        if not event.published:
             return event, {"studio": {"images": [], "variants": []}, "media_blobs": {}}
         studio, blobs = studio_catalogue(client, url, headers, event, row, raw)
         taxes = read_taxes(client, url, headers, event.taxes_id)
@@ -306,6 +307,7 @@ def cached_images(event, image_map):
 def event_values(raw):
     """Compare values from both webhook JSON and snapshot serialization."""
     values = raw.copy()
+    values.setdefault("x_studio_variant", None)
     for key in ("list_price", "x_studio_security_deposit", "x_studio_rental_subscription_per_month"):
         values[key] = Decimal(values[key])
     for key in ("taxes_id", "attribute_line_ids"):
@@ -360,14 +362,16 @@ async def apply_event(db: AsyncSession, event: ProductEvent, *, category=None, v
             raise EventConflict("Resolved variants do not match the Odoo template.")
         labels.update({str(entry["id"]): entry["display_name"] for entry in variants})
     options = []
-    for variant_id in event.product_variant_ids if studio is None else []:
+    option_ids = event.product_variant_ids[:1] if event.x_studio_variant is False else event.product_variant_ids
+    for variant_id in option_ids if studio is None else []:
         label = labels.get(str(variant_id))
         if not label:
             missing.append(f"variant attributes {variant_id}")
         options.append({"id": str(variant_id), "name": label or f"Odoo variant {variant_id}", "monthlyDeltaPaise": 0,
-                        "rentalTerm": event.x_studio_rental_subscription or None})
+                        "rentalTerm": event.x_studio_rental_subscription or None,
+                        **({"images": []} if event.x_studio_variant is True else {})})
     if studio is not None:
-        options = studio["variants"] if event.x_studio_publish_to_ecommerce else (product.variants if product else [])
+        options = studio["variants"] if event.published else (product.variants if product else [])
     taxes = taxes if taxes is not None else previous.get("taxes", [])
     taxes = [tax for tax in taxes if tax["id"] in event.taxes_id]
     if set(event.taxes_id) != {tax["id"] for tax in taxes}:

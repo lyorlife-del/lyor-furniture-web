@@ -1,4 +1,4 @@
-import { serverApi } from "@/lib/api";
+import { serverApi } from "@/lib/server-api";
 import { catalogPath } from "@/lib/catalog-location";
 import { ProductCard } from "@/components/product-card";
 import Link from "next/link";

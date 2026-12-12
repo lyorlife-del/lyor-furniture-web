@@ -66,6 +66,7 @@ async def test_versioned_odoo_webhook_and_saved_cart():
         assert detail["name"] == "Book shelves" and detail["rentalTerm"] == "3 month"
         assert [detail[k] for k in ("purchasePaise", "monthlyPaise", "depositPaise")] == [120000, 500000, 0]
         assert [v["id"] for v in detail["variants"]] == [str(i) for i in range(301, 309)]
+        assert detail["catalogueActive"] is True
         assert detail["available"] is False and detail["images"] == []
         assert (await send(list_price=1200)).json()["outcome"] == "skipped"
         assert (await send(list_price=123)).status_code == 409
@@ -84,7 +85,8 @@ async def test_versioned_odoo_webhook_and_saved_cart():
 
         assert (await send(x_studio_active=False, write_date="2026-12-01 12:49:00")).json()["outcome"] == "updated"
         item = (await client.get("/api/v1/catalog", params={"q": "Book shelves"})).json()["items"][0]
-        assert item["id"] == product_id and item["available"] is False and item["availabilityInterest"] is True
+        assert item["id"] == product_id and item["catalogueActive"] is False
+        assert item["available"] is False and item["availabilityInterest"] is True
         saved_cart = (await client.get(f"{cart_path}/{cart['cartId']}")).json()
         assert saved_cart["lines"] == [line] and saved_cart["products"][0]["available"] is False
         assert (await client.put(cart_path, json={**cart, "lines": [{**line, "quantity": 2}]})).status_code == 409
@@ -219,6 +221,8 @@ async def test_studio_notification_reconciles_current_template(monkeypatch):
         assert (await send()).json()["outcome"] == "updated"
         item = (await client.get(product_path)).json()
         assert item["category"] == "dining" and item["monthlyPaise"] == 0 and not item["available"]
+        assert item["catalogueActive"] is True
+        assert item["variantsEnabled"] is True
         first, second = item["variants"]
         assert [first["name"], first["monthlyPaise"], first["depositPaise"]] == ["6 seater", 120000, 240000]
         assert [second["name"], second["monthlyPaise"]] == ["8 seater", 0]
@@ -244,8 +248,43 @@ async def test_studio_notification_reconciles_current_template(monkeypatch):
         assert (await client.get(changed)).content == image_bytes(701, 2)
         snapshot["x_studio_variant"] = False
         assert (await send()).json()["outcome"] == "updated"
-        assert len((await client.get(product_path)).json()["variants"]) == 1
+        flat = (await client.get(product_path)).json()
+        assert flat["variantsEnabled"] is False and len(flat["variants"]) == 1
+        assert "images" not in flat["variants"][0]
         assert (await client.get(changed)).status_code == 404
+        template_image = flat["images"][0].replace("/api/", "/api/v1/")
+        assert (await client.get(template_image)).content == image_bytes(501)
+
+        snapshot.update(x_studio_variant=True, product_variant_ids=[802], product_variant_count=1)
+        assert (await send()).json()["outcome"] == "updated"
+        single = (await client.get(product_path)).json()
+        assert single["variantsEnabled"] is True and len(single["variants"]) == 1
+        assert (await client.get(changed)).status_code == 200
+
+        snapshot["x_studio_publish_to_ecommerce"] = False
+        calls.clear()
+        assert (await send()).json()["outcome"] == "updated"
+        assert calls == ["product.template"]
+        assert (await client.get(product_path)).status_code == 404
+        assert (await client.get(template_image)).status_code == 404
+        assert (await client.get(changed)).status_code == 404
+        listing = await client.get("/api/v1/catalog", params={"q": "Cassie Dining Table"})
+        assert listing.status_code == 200 and listing.json()["total"] == 0
+        assert (await send()).json()["outcome"] == "skipped"
+
+        snapshot["x_studio_publish_to_ecommerce"] = True
+        assert (await send()).json()["outcome"] == "updated"
+        assert (await client.get(product_path)).status_code == 200
+        assert (await client.get(changed)).status_code == 200
+
+        snapshot["x_studio_active"] = False
+        assert (await send()).json()["outcome"] == "updated"
+        detail = await client.get(product_path)
+        assert detail.status_code == 200 and detail.json()["catalogueActive"] is False
+        snapshot["x_studio_active"] = True
+        assert (await send()).json()["outcome"] == "updated"
+        detail = (await client.get(product_path)).json()
+        assert detail["catalogueActive"] is True and detail["available"] is False
 
         fail_read = True
         assert (await send()).status_code == 503

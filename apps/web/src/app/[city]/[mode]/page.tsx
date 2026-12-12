@@ -8,7 +8,7 @@ import { ProductCard } from "@/components/product-card";
 import { ProductGridLoading } from "@/components/product-grid-loading";
 import { CatalogNavigation } from "@/components/catalog-navigation";
 import { DeliveryLocationButton } from "@/components/delivery-location-button";
-import { serverApi } from "@/lib/api";
+import { serverApi } from "@/lib/server-api";
 import { readCatalogLocation, validCatalogueCity } from "@/lib/catalog-location";
 import {
   categories,

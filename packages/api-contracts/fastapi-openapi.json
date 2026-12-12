@@ -2229,6 +2229,17 @@
             ],
             "title": "X Studio Security Deposit"
           },
+          "x_studio_variant": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Studio Variant"
+          },
           "x_studio_website_approval_status": {
             "anyOf": [
               {
@@ -2320,6 +2331,17 @@
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "catalogueActive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogueactive"
           },
           "category": {
             "title": "Category",
@@ -2419,6 +2441,17 @@
             },
             "title": "Variants",
             "type": "array"
+          },
+          "variantsEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variantsenabled"
           }
         },
         "required": [

@@ -22,6 +22,7 @@ export function ProductCard({
 }) {
   const pilot = product.id.startsWith("pilot-");
   const fromOdoo = product.id.startsWith("odoo-live-");
+  const catalogueActive = product.catalogueActive ?? product.available;
   const href = `/noida/product/${product.slug}?mode=${mode}`;
   const target =
     mode === "rent" && tenure !== 6 ? `${href}&tenure=${tenure}` : href;
@@ -50,7 +51,8 @@ export function ProductCard({
             </span>
           )}
           <span className="product-badge">
-            {!product.available
+            {fromOdoo ? (catalogueActive ? "Available" : "Currently unavailable")
+              : !product.available
               ? pilot
                 ? "Availability pending"
                 : "Currently unavailable"
@@ -80,7 +82,7 @@ export function ProductCard({
         <p className="product-meta">
           {mode === "rent"
             ? fromOdoo
-              ? (product.available ? "Odoo catalogue" : "Odoo catalogue · Currently unavailable")
+              ? (catalogueActive ? "Odoo catalogue" : "Odoo catalogue · Currently unavailable")
               : pilot
               ? "Pilot rate · before GST and logistics"
               : `Sample rate · ${tenure}-month plan`
@@ -88,7 +90,7 @@ export function ProductCard({
         </p>
         <Button asChild className="product-card-cta">
           <Link href={product.availabilityInterest ? target + "#availability-interest" : product.available ? target + "#rental-options" : target}>
-            {product.availabilityInterest ? "Notify me when available" : product.available && mode === "rent"
+            {product.availabilityInterest ? (catalogueActive ? "Check delivery availability" : "Notify me when available") : product.available && mode === "rent"
               ? "Check availability"
               : "View details"}{" "}
             <span aria-hidden="true">→</span>

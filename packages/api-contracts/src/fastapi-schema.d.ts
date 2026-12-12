@@ -1520,6 +1520,8 @@ export interface components {
             x_studio_rental_subscription_per_month: number | string;
             /** X Studio Security Deposit */
             x_studio_security_deposit: number | string;
+            /** X Studio Variant */
+            x_studio_variant?: boolean | null;
             /** X Studio Website Approval Status */
             x_studio_website_approval_status?: string | false | null;
             /** X Studio Website Display Name */
@@ -1538,6 +1540,8 @@ export interface components {
             availabilityInterest?: boolean | null;
             /** Available */
             available: boolean;
+            /** Catalogueactive */
+            catalogueActive?: boolean | null;
             /** Category */
             category: string;
             /** Cities */
@@ -1578,6 +1582,8 @@ export interface components {
             slug: string;
             /** Variants */
             variants: components["schemas"]["VariantResponse"][];
+            /** Variantsenabled */
+            variantsEnabled?: boolean | null;
         };
         /** PublishDto */
         PublishDto: {

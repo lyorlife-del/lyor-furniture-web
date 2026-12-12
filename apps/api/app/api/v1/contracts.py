@@ -183,6 +183,8 @@ class ProductResponse(ProductDetails):
     available: bool
     demo: bool
     availabilityInterest: bool | None = None
+    catalogueActive: bool | None = None
+    variantsEnabled: bool | None = None
     rentalTerm: str | None = None
 
 

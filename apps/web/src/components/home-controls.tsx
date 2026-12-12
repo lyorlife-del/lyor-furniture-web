@@ -252,13 +252,13 @@ function RentalCards({
             </Link>
             <p className="editorial-card-availability">
               <span>Availability</span>
-              <span>{odoo ? (available ? "Check delivery" : "Currently unavailable") : "Check for Noida"}</span>
+              <span>{odoo ? (available ? "Available" : "Currently unavailable") : "Check for Noida"}</span>
             </p>
             <Link
               className={`editorial-button ${appliance ? "editorial-primary" : "editorial-outline"}`}
               href={notify ? target + "#availability-interest" : listing ? target + "#rental-options" : target}
             >
-              {notify ? "Notify me when available" : listing ? "Check availability & rent" : "Explore this category"}
+              {notify ? (available ? "Check delivery availability" : "Notify me when available") : listing ? "Check availability & rent" : "Explore this category"}
             </Link>
           </article>
         );

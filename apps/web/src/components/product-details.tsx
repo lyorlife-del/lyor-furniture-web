@@ -41,6 +41,7 @@ export function ProductDetails({
   const refreshing = catalogueLocation && cataloguePin !== selectedPin;
   const pilot = product.id.startsWith("pilot-");
   const fromOdoo = product.id.startsWith("odoo-live-");
+  const catalogueActive = product.catalogueActive ?? product.available;
   const canBuy = product.purchasePaise > 0;
   const sourceTenure = rentalTenures.find(months => product.rentalTerm?.match(new RegExp(`^${months} months?$`, "i")));
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -52,7 +53,10 @@ export function ProductDetails({
     [error, setError] = useState(""),
     [added, setAdded] = useState(false),
     [review, setReview] = useState(false);
-  const selectedVariant = product.variants.find((option) => option.id === variant);
+  const variantsEnabled = !fromOdoo || (product.variantsEnabled ?? product.variants.length > 1);
+  const selectedVariant = variantsEnabled
+    ? product.variants.find((option) => option.id === variant) ?? product.variants[0]
+    : undefined;
   const variantPhotos = selectedVariant?.images ?? [];
   const photos = [...new Set(variantPhotos.length ? variantPhotos : [product.image, ...product.images].filter(Boolean))];
   const photo = photos[photoIndex] ?? photos[0];
@@ -76,7 +80,7 @@ export function ProductDetails({
     !busy && !refreshing && product.available && cartState.status === "ready"
       && (!fromOdoo || mode === "buy" || Boolean(sourceTenure && monthlyPaise > 0));
   const availability = fromOdoo
-    ? product.available ? "Available" : "Currently unavailable"
+    ? catalogueActive ? "Available" : "Currently unavailable"
     : refreshing
     ? "Checking availability for your PIN…"
     : selectedPin
@@ -103,7 +107,7 @@ export function ProductDetails({
         productId: product.id,
         mode,
         quantity,
-        variantId: variant,
+        variantId: selectedVariant?.id ?? product.variants[0]?.id ?? "standard",
         tenure,
       };
       if (index >= 0) {
@@ -270,10 +274,10 @@ export function ProductDetails({
               ? "Pilot monthly rate before GST and logistics."
               : "Indicative demo price. Final charges come from a server quote in your cart."}
           </p>
-          {product.variants.length && (!fromOdoo || product.variants.length > 1) ? (
+          {selectedVariant ? (
             <div>
               <label htmlFor="variant">Finish / variant</label>
-              <select id="variant" value={variant} onChange={(event) => {
+              <select id="variant" value={selectedVariant.id} onChange={(event) => {
                 setVariant(event.target.value);
                 setPhotoIndex(0);
                 setAdded(false);
@@ -283,7 +287,9 @@ export function ProductDetails({
             </div>
           ) : null}
           {fromOdoo && !product.available ? (
-            product.availabilityInterest ? <ProductAvailabilityInterest key={product.id} slug={product.slug} /> : (
+            product.availabilityInterest ? (
+              <ProductAvailabilityInterest key={product.id} slug={product.slug} deliveryUpdates={catalogueActive} />
+            ) : (
               <p className="notice mt-4">Currently unavailable for this delivery location. <DeliveryLocationButton /></p>
             )
           ) : pilot && !product.available ? (

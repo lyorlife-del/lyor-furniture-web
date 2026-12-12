@@ -49,12 +49,15 @@ async def product_template(event: ProductEvent | StudioProductNotification, db: 
     except ValueError:
         raise HTTPException(503, "The Odoo webhook requires the configured local database") from None
     details, warning = {}, None
-    if isinstance(event, StudioProductNotification):
+    if isinstance(event, StudioProductNotification) or settings.environment == "staging":
         if not settings.odoo_api_key:
             raise HTTPException(503, "The Odoo Studio receiver requires a product-read API key")
+        notice = event if isinstance(event, StudioProductNotification) else StudioProductNotification.model_validate({
+            "_action": "Normalized product notification(#1)", "_id": event.event_id, "_model": "product.template",
+        })
         try:
             outcome, missing = await sync_studio_notification(
-                db, event, settings.odoo_api_key.get_secret_value(), settings.odoo_database,
+                db, notice, settings.odoo_api_key.get_secret_value(), settings.odoo_database,
             )
         except (CatalogCheckError, OSError, ValueError, KeyError, TypeError):
             raise HTTPException(503, "Could not reconcile the Odoo template. Retry the notification.") from None

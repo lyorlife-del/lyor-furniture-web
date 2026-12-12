@@ -2,6 +2,8 @@ import type { components } from "@lyor/api-contracts";
 import type { components as FastApi } from "@lyor/api-contracts/fastapi";
 export type Product = Omit<components["schemas"]["ProductResponse"], "variants"> & {
   availabilityInterest?: boolean | null;
+  catalogueActive?: boolean | null;
+  variantsEnabled?: boolean | null;
   rentalTerm?: string | null;
   variants: FastApi["schemas"]["VariantResponse"][];
 };
@@ -11,6 +13,7 @@ export function catalogueImageIsDynamic(src: string) {
 }
 
 export function odooStartingRent(product: Product) {
+  if (product.variantsEnabled === false) return product.monthlyPaise;
   const rates = product.variants.flatMap(({ monthlyPaise }) =>
     typeof monthlyPaise === "number" && monthlyPaise > 0 ? [monthlyPaise] : [],
   );

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { demoCookie, demoIdentity } from "./demo-session";
-import { serverApi } from "./api";
+import { serverApi } from "./server-api";
 import type { components } from "@lyor/api-contracts/fastapi";
 
 export const locationCatalogueEnabled = () =>

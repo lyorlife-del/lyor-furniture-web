@@ -23,7 +23,8 @@ def public_product(product: Product) -> dict:
         del data[key]
     available = product.active and product.stock > 0
     if product.id.startswith("odoo-live-"):
-        data.update(availabilityInterest=not available,
+        data.update(catalogueActive=product.active, availabilityInterest=not available,
+                    variantsEnabled=len(product.variants) > 1 or any("images" in option for option in product.variants),
                     rentalTerm=next((option.get("rentalTerm") for option in product.variants), None))
     return {**data, "available": available, "demo": True}
 

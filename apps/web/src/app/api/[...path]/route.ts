@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { demoCookie, demoEnabled, demoIdentity } from "@/lib/demo-session";
+import { fetchMarketplace } from "@/lib/server-api";
 async function handler(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -49,8 +50,6 @@ async function handler(
     return NextResponse.json(selected);
   }
   const headers: Record<string, string> = {};
-  if (process.env.LYOR_STAGING_PROXY_SECRET)
-    headers["X-LYOR-Staging-Proxy"] = process.env.LYOR_STAGING_PROXY_SECRET;
   const identity = jar.get(demoCookie)?.value;
   const preference = path.join("/") === "location-preference";
   let guest = jar.get("lyor-location-guest")?.value;
@@ -71,16 +70,11 @@ async function handler(
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.text();
     if (body || request.headers.has("content-type"))
       headers["Content-Type"] = "application/json";
-    const target =
-      (process.env.API_URL ?? "http://127.0.0.1:4000/api/v1") +
-      "/" +
-      path.map(encodeURIComponent).join("/") +
-      request.nextUrl.search;
-    const response = await fetch(target, {
+    const target = path.map(encodeURIComponent).join("/") + request.nextUrl.search;
+    const response = await fetchMarketplace(target, {
       method: request.method,
       headers,
       body: body || undefined,
-      cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(12000),
     });

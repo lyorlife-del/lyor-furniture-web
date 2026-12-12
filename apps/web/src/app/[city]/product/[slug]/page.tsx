@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ApiError, serverApi } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { serverApi } from "@/lib/server-api";
 import { rentalTenure, type Product, type RentalTenure } from "@/lib/types";
 import { ProductDetails } from "@/components/product-details";
 import { Suspense } from "react";
