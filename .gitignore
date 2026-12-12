@@ -14,17 +14,22 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Application dependencies, builds, verification output and local infrastructure
+# Application dependencies and builds
 node_modules/
 .next/
 dist/
+*.tsbuildinfo
+
+# Generated test output and local verification files
 coverage/
 playwright-report/
+blob-report/
 test-results/
-*.tsbuildinfo
 .data/
+.pytest_cache/
+
+# Local runtime and deployment files
 .venv/
 __pycache__/
-.pytest_cache/
 /apps/web/public/images/odoo-ecommerce/
 gha-creds-*.json
