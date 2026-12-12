@@ -1,0 +1,16 @@
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/.venv
+**/__pycache__
+**/*.tsbuildinfo
+apps/web/public/images/odoo-ecommerce
+.git
+.data
+.env
+.env.*
+**/.env*
+gha-creds-*.json
+test-results
+playwright-report

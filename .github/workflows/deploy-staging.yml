@@ -1,0 +1,52 @@
+name: Deploy LYOR Taiwan staging
+on:
+  workflow_call:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: lyor-taiwan-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lyorlife-del/lyor-furniture-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: https://lyor-staging-web-15040804081.asia-east1.run.app
+    env:
+      PROJECT: lyor-furniture-rental
+      REGION: asia-east1
+      REGISTRY: asia-east1-docker.pkg.dev
+      REPOSITORY: lyor-staging
+      WEB_SERVICE: lyor-staging-web
+      API_SERVICE: lyor-staging-api
+      ODOO_JOB: lyor-staging-odoo-reconcile
+      API_AUDIENCE: https://lyor-staging-api-15040804081.asia-east1.run.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the web and FastAPI images
+        run: |
+          for component in web fastapi; do
+            docker build --platform linux/amd64 --file "infra/Dockerfile.$component" \
+              --tag "$REGISTRY/$PROJECT/$REPOSITORY/$component:$GITHUB_SHA" .
+          done
+      - name: Authenticate to the staging project
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: lyor-furniture-rental
+          workload_identity_provider: projects/15040804081/locations/global/workloadIdentityPools/lyor-github-staging/providers/lyor-main
+          service_account: lyor-staging-deployer@lyor-furniture-rental.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: ${{ env.API_AUDIENCE }}
+          id_token_include_email: true
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Publish and verify the staging release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_ID_TOKEN: ${{ steps.auth.outputs.id_token }}
+        run: bash scripts/deploy-staging.sh
