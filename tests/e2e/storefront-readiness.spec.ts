@@ -164,8 +164,17 @@ test("quote expires while checkout is still open", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("link", { name: /^Cart/ }).click();
   await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();
+  await expect(
+    page.getByText("Local demo identity selected", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mira three-seat sofa" }),
+  ).toBeVisible();
   await page.getByLabel("Delivery PIN", { exact: true }).fill("201304");
   await page.getByRole("button", { name: "Get a server quote" }).click();
+  await expect(
+    page.getByRole("link", { name: "Review demo checkout" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Review demo checkout" }).click();
   await expect(
     page.getByRole("button", { name: "Submit demo order request" }),
