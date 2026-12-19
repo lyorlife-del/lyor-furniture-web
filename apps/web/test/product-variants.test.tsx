@@ -1,11 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProductDetails } from "../src/components/product-details";
 import { ProductCard } from "../src/components/product-card";
 import type { Product } from "../src/lib/types";
 
+const saveLines = vi.fn();
 vi.mock("../src/components/store-provider", () => ({
-  useStore: () => ({ cartState: { status: "ready" } }),
+  useStore: () => ({ cartState: { status: "ready", cart: { lines: [] } }, saveLines }),
 }));
 vi.mock("../src/components/wishlist", () => ({ WishlistButton: () => null }));
 
@@ -33,17 +34,44 @@ describe("Odoo product details", () => {
   it("shows the catalogue status on a product card independently of checkout stock", () => {
     const { rerender } = render(<ProductCard product={{ ...product, catalogueActive: true }} />);
     expect(screen.getByText("Available", { exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /check delivery availability/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /choose rental options/i })).toHaveAttribute("href", expect.stringContaining("#rental-options"));
 
     rerender(<ProductCard product={{ ...product, catalogueActive: false }} />);
     expect(screen.getByText("Currently unavailable", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /notify me when available/i })).toBeInTheDocument();
   });
 
-  it("offers a delivery enquiry on active products before checkout stock is available", () => {
-    render(<ProductDetails product={{ ...product, catalogueActive: true }} initialMode="rent" />);
+  it("accepts active rentals with no stock, price or fixed term and leaves inactive products unavailable", () => {
+    const current = { ...product, monthlyPaise: 0, catalogueActive: true };
+    const { rerender } = render(<ProductDetails product={current} initialMode="rent" />);
     expect(screen.getByText("Available", { exact: true })).toBeInTheDocument();
-    expect(screen.getByText("Check delivery availability", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Rate on request")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "6 months" })).toBeChecked();
+    expect(screen.getByRole("button", { name: /add to cart/i })).toBeEnabled();
+
+    rerender(<ProductDetails product={{ ...current, catalogueActive: false }} initialMode="rent" />);
     expect(screen.queryByRole("button", { name: /add to cart/i })).not.toBeInTheDocument();
+  });
+
+  it("shows confirmation only after saving and returns focus to Add to Cart on dismiss", async () => {
+    const active = { ...product, catalogueActive: true };
+    saveLines.mockRejectedValueOnce(new Error("Cart save failed"));
+    render(<ProductDetails product={active} initialMode="rent" />);
+    const addButton = screen.getByRole("button", { name: "Add to Cart" });
+
+    fireEvent.click(addButton);
+    await expect(screen.findByRole("alert")).resolves.toHaveTextContent("Cart save failed");
+    expect(screen.queryByRole("button", { name: "Dismiss cart confirmation" })).not.toBeInTheDocument();
+
+    saveLines.mockResolvedValueOnce(undefined);
+    fireEvent.click(addButton);
+    const dismiss = await screen.findByRole("button", { name: "Dismiss cart confirmation" });
+    expect(screen.getByRole("status")).toHaveTextContent(/Added to your rental cart/);
+
+    fireEvent.click(dismiss);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Dismiss cart confirmation" })).not.toBeInTheDocument();
+    });
+    expect(addButton).toHaveFocus();
   });
 });

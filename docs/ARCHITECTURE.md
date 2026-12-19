@@ -21,3 +21,5 @@ The approved target is a Python 3.12 FastAPI modular monolith with Uvicorn, Pyda
 | [Location and serviceability design](architecture/location-serviceability-hld.md) | LOC audit, postal/zone authority, provider and capacity boundaries, independently gated rollout |
 
 The [historical architecture](../doc/architecture.md) describes the current legacy implementation. The [master plan](MASTER_IMPLEMENTATION_PLAN.md) records approved changes and evidence.
+
+The Next.js storefront reads `STOREFRONT_BUY_ENABLED` at runtime and defaults to rentals. Rental enquiries use the existing cart and stock checks. The customer sign-in page is phone-only, with SMS delivery pending. Signed-in customers can prepare an email enquiry from eligible rental lines when the Next.js runtime has a configured recipient. The [rental pilot flow](implementation/phase-05-integrations.md#rental-only-storefront-and-enquiry) covers configuration and rollback.

@@ -402,12 +402,28 @@ h2 {
   margin-top: 14px;
 }
 .detail-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-block: 16px 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  margin-block: 24px 8px;
 }
-.detail-actions .editorial-save {
+.detail-cart-action {
+  min-height: 52px;
+  padding-inline: 10px;
+  font-weight: 400;
+}
+.detail-cart-action-outline {
+  border-color: var(--editorial-red);
+  color: var(--editorial-red);
+}
+.detail-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.detail-title .editorial-save {
   position: static;
   flex: none;
   width: 44px;

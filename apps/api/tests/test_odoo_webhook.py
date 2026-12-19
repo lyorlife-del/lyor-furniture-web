@@ -1,14 +1,16 @@
 from asyncio import SelectorEventLoop
 from base64 import b64encode
 from os import getenv
+from types import SimpleNamespace
 from uuid import uuid4
 
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
 from pydantic import SecretStr
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 
+from app.api.v1 import rental_enquiries
 from app.core.config import Settings
 from app.db.local import local_fixture_url
 from app.db.models import Product
@@ -23,7 +25,26 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_versioned_odoo_webhook_and_saved_cart():
+async def test_rental_request_sends_plain_text_to_configured_mailbox(monkeypatch):
+    def email_provider(request):
+        assert str(request.url) == "https://api.resend.com/emails"
+        assert request.headers["authorization"] == "Bearer example-key"
+        assert request.headers["idempotency-key"] == "fixture-key"
+        assert b'"to":["rentals@example.test"]' in request.content
+        assert b'"text":"Rental details"' in request.content
+        return httpx.Response(200, json={"id": "fixture-receipt"})
+
+    monkeypatch.setattr(rental_enquiries, "httpx", SimpleNamespace(
+        AsyncClient=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(email_provider), **kw),
+        HTTPError=httpx.HTTPError,
+    ))
+    settings = SimpleNamespace(rental_enquiry_email="rentals@example.test", rental_enquiry_from="from@example.test",
+                               rental_enquiry_resend_key=SecretStr("example-key"))
+    assert await rental_enquiries.send_enquiry(settings, "Rental details", "fixture-key") == "fixture-receipt"
+
+
+@pytest.mark.anyio
+async def test_versioned_odoo_webhook_and_saved_cart(monkeypatch):
     url = getenv("LYOR_PHASE05_TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set LYOR_PHASE05_TEST_DATABASE_URL to a disposable PostgreSQL database")
@@ -73,15 +94,31 @@ async def test_versioned_odoo_webhook_and_saved_cart():
         assert (await send(write_date="2026-12-01 12:47:05", list_price=123)).json()["outcome"] == "skipped"
         assert (await client.get(product_path)).json()["purchasePaise"] == 120000
 
-        # Opening stock is configured only in this disposable database.
-        async with app.state.sessions.begin() as db:
-            await db.execute(update(Product).where(Product.id == product_id).values(stock=2))
-        assert (await client.get(product_path)).json()["available"] is True
-        line = {"productId": product_id, "mode": "rent", "quantity": 1, "variantId": "301", "tenure": 3}
+        line = {"productId": product_id, "mode": "rent", "quantity": 4, "variantId": "301", "tenure": 6}
         cart = {"cartId": str(uuid4()), "city": "noida", "revision": 0, "lines": [line]}
+        invalid = {**cart, "lines": [{**line, "variantId": "missing"}]}
+        assert (await client.put(cart_path, json=invalid)).status_code == 400
         saved = await client.put(cart_path, json=cart)
         assert saved.status_code == 200 and saved.json()["products"][0]["available"] is True
         cart["revision"] = saved.json()["revision"]
+        assert (await client.post("/api/v1/quotes", json={"cartId": cart["cartId"], "pin": "201304"})).status_code == 409
+        enquiry = {"cartId": cart["cartId"], "cartRevision": cart["revision"], "phone": "9999999999", "pin": "201304"}
+        request_path = "/api/v1/rental-enquiries"
+        assert (await client.post(request_path, json=enquiry)).status_code == 503
+        deliveries = []
+
+        async def accept_email(settings, text, key):
+            deliveries.append((text, key))
+            return "test-receipt"
+
+        monkeypatch.setattr(rental_enquiries, "send_enquiry", accept_email)
+        for _ in range(2):
+            receipt = await client.post(request_path, json=enquiry)
+            assert receipt.status_code == 202 and receipt.json() == {"receiptId": "test-receipt"}
+        assert deliveries[0] == deliveries[1]
+        assert "4 × Book shelves" in deliveries[0][0] and "6 months" in deliveries[0][0]
+        assert "9999999999" in deliveries[0][0] and "201304" in deliveries[0][0]
+        assert (await client.post(request_path, json={**enquiry, "cartRevision": 2})).status_code == 409
 
         assert (await send(x_studio_active=False, write_date="2026-12-01 12:49:00")).json()["outcome"] == "updated"
         item = (await client.get("/api/v1/catalog", params={"q": "Book shelves"})).json()["items"][0]
@@ -89,7 +126,9 @@ async def test_versioned_odoo_webhook_and_saved_cart():
         assert item["available"] is False and item["availabilityInterest"] is True
         saved_cart = (await client.get(f"{cart_path}/{cart['cartId']}")).json()
         assert saved_cart["lines"] == [line] and saved_cart["products"][0]["available"] is False
-        assert (await client.put(cart_path, json={**cart, "lines": [{**line, "quantity": 2}]})).status_code == 409
+        assert (await client.put(cart_path, json={**cart, "lines": [{**line, "quantity": 5}]})).status_code == 409
+        assert (await client.post(request_path, json=enquiry)).status_code == 409
+        assert len(deliveries) == 2
         assert (await client.post("/api/v1/quotes", json={"cartId": cart["cartId"], "pin": "201304"})).status_code == 409
         interest = product_path + "/availability-interest"
         assert (await client.post(interest, json={"email": "test@example.com", "consent": False})).status_code == 400
@@ -106,7 +145,7 @@ async def test_versioned_odoo_webhook_and_saved_cart():
 
         async with app.state.sessions() as db:
             row = await db.get(Product, product_id)
-            assert row.stock == 2 and row.published is False
+            assert row.stock == 0 and row.published is False
             for table in (odoo_versions, product_interests):
                 assert await db.scalar(select(func.count()).select_from(table).where(table.c.product_id == product_id)) == 1
 

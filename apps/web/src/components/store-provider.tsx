@@ -20,6 +20,9 @@ type CartState =
   | { status: "ready"; cart: Cart | null };
 
 type Store = {
+  buyEnabled: boolean;
+  enquiryEmail: string;
+  demoCheckoutEnabled: boolean;
   cart: Cart | null;
   cartState: CartState;
   pin: string;
@@ -52,6 +55,9 @@ const cartKey = (session: Session) =>
 export function StoreProvider({
   children,
   initialSession,
+  buyEnabled = false,
+  enquiryEmail = "",
+  demoCheckoutEnabled = false,
   catalogueLocation = false,
   deliveryCheckout = false,
   deliveryAdmin = false,
@@ -59,6 +65,9 @@ export function StoreProvider({
 }: {
   children: React.ReactNode;
   initialSession: Session;
+  buyEnabled?: boolean;
+  enquiryEmail?: string;
+  demoCheckoutEnabled?: boolean;
   catalogueLocation?: boolean;
   deliveryCheckout?: boolean;
   deliveryAdmin?: boolean;
@@ -361,6 +370,8 @@ export function StoreProvider({
       throw new Error("Confirm the new delivery PIN in the location selector before requesting a quote.");
     if (!state.ready || !cart?.lines.length)
       throw new Error("Add a piece to request a quote.");
+    if (!buyEnabled && cart.lines.some(line => line.mode === "buy"))
+      throw new Error("Remove old purchase items before requesting a rental quote.");
     if (deliveryCheckout && (!session || !cataloguePin || !slotId))
       throw new Error("Sign in, confirm your delivery PIN and choose a window.");
     const quotedCart =
@@ -415,6 +426,9 @@ export function StoreProvider({
   return (
     <Context.Provider
       value={{
+        buyEnabled,
+        enquiryEmail,
+        demoCheckoutEnabled,
         cart: cartState.status === "ready" ? cartState.cart : null,
         cartState,
         pin,

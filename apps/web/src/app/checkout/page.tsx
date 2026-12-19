@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@lyor/ui";
 import { useStore } from "@/components/store-provider";
-import { IdentityPicker } from "@/components/identity-picker";
+import { StorefrontAuth } from "@/components/storefront-auth";
 import { PriceSummary } from "@/components/price-summary";
 import { api, errorMessage } from "@/lib/api";
 import { storeQuote, useCurrentQuote } from "@/lib/hooks";
@@ -16,11 +16,11 @@ import { DeliveryLocationButton } from "@/components/delivery-location-button";
 
 const receiptStorage = browserStorage("sessionStorage");
 export default function Checkout() {
-  const { session, pin, cart, cartState, refreshCart, deliveryCheckout } = useStore(),
+  const { buyEnabled, session, pin, cart, cartState, refreshCart, deliveryCheckout } = useStore(),
     router = useRouter();
   const currentQuote = useCurrentQuote(cart, session, pin);
   const items = new Map(cart?.products.map((product) => [product.id, product]));
-  const unavailable = cart?.lines.some(line => !items.has(line.productId) || items.get(line.productId)?.available === false);
+  const unavailable = cart?.lines.some(line => (!buyEnabled && line.mode === "buy") || !items.has(line.productId) || items.get(line.productId)?.available === false);
   const quote = !unavailable && currentQuote && Boolean(currentQuote.delivery) === deliveryCheckout ? currentQuote : null;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -86,7 +86,7 @@ export default function Checkout() {
         request; it does not charge money or contact delivery services.
       </div>
       {!session ? (
-        <IdentityPicker customersOnly />
+        <StorefrontAuth trigger={<Button type="button">Sign in to continue</Button>} />
       ) : cartState.status === "loading" ? (
         <div className="panel" role="status">
           Loading your checkout…
@@ -198,7 +198,7 @@ export default function Checkout() {
               })}
             </ul>
             <div className="mt-6">
-              <PriceSummary breakdown={quote.breakdown} />
+              <PriceSummary breakdown={quote.breakdown} buyEnabled={buyEnabled} />
             </div>
             <p className="small-note">
               {quote.delivery

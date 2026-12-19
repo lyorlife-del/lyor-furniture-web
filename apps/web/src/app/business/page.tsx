@@ -4,7 +4,9 @@ import { Button } from "@lyor/ui";
 import { Plus, Building2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { BrandedText } from "@/components/brand-link";
+import { useStore } from "@/components/store-provider";
 export default function Business() {
+  const { buyEnabled } = useStore();
   const [sites, setSites] = useState([{ id: 1 }]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -126,7 +128,7 @@ export default function Business() {
             <label htmlFor="b-mode">I’m interested in</label>
             <select id="b-mode" name="mode">
               <option value="rent">Furniture rental</option>
-              <option value="buy">Furniture purchase</option>
+              {buyEnabled && <option value="buy">Furniture purchase</option>}
             </select>
             <h3 className="mt-7">Your sites</h3>
             {sites.map((site, index) => (

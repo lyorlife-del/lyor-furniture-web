@@ -39,4 +39,6 @@ The 2026-11-30 navigation update uses the supplied LYOR mark in the header and f
 
 The 2026-12-01 storefront update adds the responsive authentication previews, the ten-panel category dropdown, product image enlargement, rental review and server-confirmed Add to cart feedback. The asset and interaction inventory, prototype differences and backend dependencies are tracked in the [Figma storefront audit](../implementation/storefront-figma-audit-2026-12-01.md).
 
+The product purchase controls use the Figma Add to Cart and Rent Now button pair, the dismissible inline cart confirmation, and the rental review layout. The review shows the selected variant and catalogue data. The storefront continues to use the supported 3-, 6- and 12-month rental terms and the existing delivery location picker. [Figma product and cart controls](https://www.figma.com/design/2mfiEaAJw2Xjy6e9jtIGrc/design-rental?node-id=48-4)
+
 Use `BrandWordmark` for the full LYOR lockup, `BrandLink` when the lockup links home, and `BrandedText` for branded headings, labels and short inline brand mentions. These share the supplied mark across the header, footer, authentication, account, home, business and policies surfaces. The adjacent text provides the accessible name.

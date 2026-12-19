@@ -6,6 +6,9 @@ const refreshBeforeMs = 60_000;
 
 let identity: { token: string; expiresAt: number } | undefined;
 let refresh: Promise<string> | undefined;
+const odooDetails = new Map<string, { etag: string; body: string }>();
+const maxDetails = 128;
+const maxDetailBytes = 64 * 1024;
 
 async function requestIdentity(audience: string): Promise<string> {
   const endpoint = new URL(identityEndpoint);
@@ -51,7 +54,32 @@ export async function fetchMarketplace(path: string, init: RequestInit = {}): Pr
 }
 
 export async function serverApi<T>(path: string, headers?: Record<string, string>): Promise<T> {
+  if (process.env.ODOO_CATALOGUE_ENABLED === "true" && !headers && /^products\/odoo-live-[1-9]\d*$/.test(path)) {
+    return revalidateOdooDetail<T>(path);
+  }
   const response = await fetchMarketplace(path, { headers, signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new ApiError("The catalog is temporarily unavailable", response.status);
   return response.json() as Promise<T>;
+}
+
+async function revalidateOdooDetail<T>(path: string): Promise<T> {
+  const cached = odooDetails.get(path);
+  const response = await fetchMarketplace(path, {
+    headers: cached ? { "If-None-Match": cached.etag } : undefined,
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 304 && cached) return JSON.parse(cached.body) as T;
+  odooDetails.delete(path);
+  if (!response.ok) throw new ApiError("The catalog is temporarily unavailable", response.status);
+  const body = await response.text();
+  const data = JSON.parse(body) as T;
+  const etag = response.headers.get("ETag");
+  if (etag && Buffer.byteLength(body) <= maxDetailBytes) {
+    if (odooDetails.size >= maxDetails) {
+      const oldest = odooDetails.keys().next().value;
+      if (oldest) odooDetails.delete(oldest);
+    }
+    odooDetails.set(path, { etag, body });
+  }
+  return data;
 }

@@ -171,8 +171,8 @@ test("editing a pending PIN rejects stale results and API failures never fall ba
   page,
 }) => {
   await page.goto("/noida/product/mira-sofa?tenure=12");
-  await page.getByRole("button", { name: "Add to cart" }).click();
-  await expect(page.getByRole("status")).toContainText("added to your cart");
+  await page.getByRole("button", { name: "Add to Cart" }).click();
+  await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
   const cartId = await page.evaluate(() =>
     localStorage.getItem("lyor-cart-v1"),
   );
@@ -283,8 +283,8 @@ test("a confirmed PIN refreshes catalogue and detail across tabs without losing 
 
 test("checkout checks available windows and returns a pending demo receipt", async ({ page }) => {
   await page.goto("/noida/product/mira-sofa?tenure=12");
-  await page.getByRole("button", { name: "Add to cart" }).click();
-  await expect(page.getByRole("status")).toContainText("added to your cart");
+  await page.getByRole("button", { name: "Add to Cart" }).click();
+  await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
   await page.getByRole("link", { name: /^Cart/ }).click();
   await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();
   await expect(page.getByText("Local demo identity selected", { exact: true })).toBeVisible();

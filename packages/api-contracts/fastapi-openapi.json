@@ -2663,6 +2663,52 @@
         "title": "Receipt",
         "type": "object"
       },
+      "RentalEnquiryDto": {
+        "additionalProperties": false,
+        "properties": {
+          "cartId": {
+            "pattern": "^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|0{8}-0{4}-0{4}-0{4}-0{12}|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+            "title": "Cartid",
+            "type": "string"
+          },
+          "cartRevision": {
+            "ge": 1,
+            "title": "Cartrevision",
+            "type": "integer"
+          },
+          "phone": {
+            "pattern": "^[6-9][0-9]{9}$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Pin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cartId",
+          "cartRevision",
+          "phone",
+          "pin"
+        ],
+        "title": "RentalEnquiryDto",
+        "type": "object"
+      },
+      "RentalEnquiryResponse": {
+        "properties": {
+          "receiptId": {
+            "title": "Receiptid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receiptId"
+        ],
+        "title": "RentalEnquiryResponse",
+        "type": "object"
+      },
       "ResolvedLocation": {
         "properties": {
           "provider": {
@@ -5128,6 +5174,47 @@
         "summary": "Create Quote",
         "tags": [
           "Pricing"
+        ]
+      }
+    },
+    "/api/v1/rental-enquiries": {
+      "post": {
+        "operationId": "submitRentalEnquiry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalEnquiryDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalEnquiryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Submit Rental Enquiry",
+        "tags": [
+          "Rental enquiries"
         ]
       }
     },

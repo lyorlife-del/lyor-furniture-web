@@ -6,7 +6,7 @@ export default defineConfig({
   use: { baseURL: preview ?? "http://127.0.0.1:3000", channel: process.env.CI ? undefined : "chrome", trace: "retain-on-failure", screenshot: "only-on-failure" },
   webServer: preview ? undefined : [
     { command: "npm run dev -w @lyor/api", url: "http://127.0.0.1:4000/api/v1/health", reuseExistingServer: !process.env.CI, timeout: 60000, env: { NODE_ENV: "development", DEMO_MODE: "true" } },
-    { command: "npm run dev -w @lyor/web", url: "http://127.0.0.1:3000", reuseExistingServer: !process.env.CI, timeout: 60000, env: { NODE_ENV: "development", DEMO_MODE: "true" } },
+    { command: "npm run dev -w @lyor/web", url: "http://127.0.0.1:3000", reuseExistingServer: !process.env.CI, timeout: 60000, env: { NODE_ENV: "development", DEMO_MODE: "true", STOREFRONT_BUY_ENABLED: "false", RENTAL_ENQUIRY_EMAIL: "rentals@example.com" } },
   ],
   projects: [{ name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1000 } } }],
 });

@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, text
 
 from app.core.config import Settings
 from app.db.local import local_fixture_url
+from app.db.odoo_sync import metadata as sync_metadata
 from app.db.schema import schema_snapshot
 from app.db.serviceability import metadata
 
@@ -33,8 +34,8 @@ def test_fresh_and_restored_upgrade_preserve_legacy_schema_records_and_history()
                 actual = schema_snapshot(connection)
                 for section, values in baseline.items():
                     assert [row for row in actual[section] if row.get("table_name", row.get("name")) in legacy_names] == values
-                assert {row["name"] for row in actual["tables"]} == legacy_names | set(metadata.tables)
-                assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0007_odoo_images"
+                assert {row["name"] for row in actual["tables"]} == legacy_names | set(metadata.tables) | set(sync_metadata.tables)
+                assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0008_odoo_incremental"
             for table in sorted(legacy_names):
                 query = text(f'SELECT to_jsonb(t)::text FROM "{table}" t ORDER BY to_jsonb(t)::text')
                 assert before.scalars(query).all() == after.scalars(query).all()

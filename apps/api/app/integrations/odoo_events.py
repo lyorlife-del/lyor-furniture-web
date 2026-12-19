@@ -7,17 +7,19 @@ from typing import Annotated, Literal
 
 from anyio import to_thread
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StrictBool, StringConstraints, TypeAdapter, field_validator, model_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 import httpx
 
 from app.db.models import Product
+from app.db.odoo_sync import staged_images
 from app.db.serviceability import odoo_images, odoo_versions
 from app.integrations.odoo_preview import PUBLIC_MEDIA
 from app.integrations.odoo_catalog import CatalogCheckError, odoo_endpoint, read_odoo
 from app.integrations.odoo_ecommerce import FIELDS, RELEASE_FIELDS, collect_details, website_rows
 from app.integrations.odoo_media import CatalogueMedia, GALLERY_LIMIT, read_rows, relation_id
+from app.integrations.odoo_sync_state import fingerprint
 
 MEDIA = PUBLIC_MEDIA / "odoo-ecommerce"
 ORIGIN = "https://lyor-life.odoo.com"
@@ -163,18 +165,20 @@ def web_category(value, *, template_id=None, categ_id=None):
     return catalogue_category(template_id, categ_id)
 
 
-def read_template(client, url, headers, template_id, *, fields=()):
+def read_template(client, url, headers, template_id, *, fields=(), allow_missing=False):
     raw = read_odoo(client, url, headers, "product.template", "search_read", {
         "context": {"active_test": False}, "domain": [["id", "=", template_id]],
         "fields": FIELDS + RELEASE_FIELDS + list(fields), "limit": 2,
     })
     rows = website_rows.validate_json(json.dumps(raw), strict=True)
+    if not rows and allow_missing:
+        return None, None
     if len(rows) != 1 or rows[0].id != template_id:
         raise CatalogCheckError("Odoo could not resolve the event template")
     return rows[0], raw[0]
 
 
-def read_taxes(client, url, headers, tax_ids):
+def read_taxes(client, url, headers, tax_ids, *, strict=False):
     if not tax_ids:
         return []
     try:
@@ -183,19 +187,20 @@ def read_taxes(client, url, headers, tax_ids):
             "fields": ["id", "name", "amount", "amount_type", "price_include", "active"],
         })
     except CatalogCheckError:
+        if strict:
+            raise
         return None
 
 
-def studio_catalogue(client, url, headers, event, row, raw):
-    media = CatalogueMedia(event.product_id)
+def studio_catalogue(client, url, headers, event, row, raw, *, media=None):
+    media = media or CatalogueMedia(event.product_id)
     attachment_ids = row.x_studio_many2many_field_1kg_1k8gktio3
     if len(attachment_ids) > GALLERY_LIMIT:
         raise CatalogCheckError("Odoo website gallery exceeds the image limit.")
-    attachments = read_rows(client, url, headers, "ir.attachment", attachment_ids, ["datas"])
-    photos = [media.add(attachments[image_id]["datas"]) for image_id in attachment_ids]
+    photos = media.attachments(client, url, headers, attachment_ids)
     photos.extend(media.gallery(client, url, headers, raw["product_template_image_ids"], template_id=row.id))
-    if not photos and raw["image_1920"]:
-        photos.append(media.add(raw["image_1920"]))
+    if not photos and (image := media.template_image(client, url, headers, raw)):
+        photos.append(image)
     variants_enabled = raw["x_studio_variant"]
     if type(variants_enabled) is not bool:
         raise CatalogCheckError("Odoo returned an invalid variant flag.")
@@ -205,7 +210,7 @@ def studio_catalogue(client, url, headers, event, row, raw):
         fields.extend(("x_studio_variant_display_name", "x_studio_variant_product_desc",
                        "x_studio_variant_product_dimension", "x_studio_variant_rental_subscription",
                        "x_studio_variant_security_deposit", "product_variant_image_ids"))
-    rows = read_rows(client, url, headers, "product.product", ids, fields)
+    rows = media.variants(client, url, headers, ids, fields)
     options = []
     for variant_id in ids:
         variant = rows[variant_id]
@@ -218,9 +223,8 @@ def studio_catalogue(client, url, headers, event, row, raw):
         if variants_enabled:
             images = media.gallery(client, url, headers, variant["product_variant_image_ids"],
                                    template_id=row.id, variant_id=variant_id)
-            primary = read_rows(client, url, headers, "product.product", [variant_id], ["image_variant_1024"])
-            if encoded := primary[variant_id]["image_variant_1024"]:
-                images.insert(0, media.add(encoded))
+            if image := media.variant_image(client, url, headers, variant_id):
+                images.insert(0, image)
             option.update(
                 name=variant["x_studio_variant_display_name"] or option["name"],
                 description=variant["x_studio_variant_product_desc"] or "",
@@ -236,28 +240,30 @@ def studio_catalogue(client, url, headers, event, row, raw):
     return {"images": catalogue_images, "variants": options}, media.blobs
 
 
+def template_event(row, raw):
+    currency = row.currency_id
+    term = row.x_studio_rental_subscription
+    values = {field: raw[field] for field in ProductEvent.model_fields if field in raw}
+    values.update(
+        _action="Send Product to LYOR Website", _model="product.template", _id=row.id,
+        currency=currency[1] if isinstance(currency, tuple) else None,
+        x_studio_active=row.active and row.x_studio_active is True,
+        x_studio_publish_to_ecommerce=row.active and row.x_studio_publish_to_ecommerce,
+        x_studio_rental_subscription=term[1] if isinstance(term, tuple) else term,
+        website_images=[],
+    )
+    for field in ("x_studio_rental_subscription_per_month", "x_studio_security_deposit"):
+        if values.get(field) is False:
+            values[field] = 0
+    return ProductEvent.model_validate(values)
+
+
 def resolve_studio_notification(notification: StudioProductNotification, key: str, database: str):
     url, headers = odoo_endpoint(ORIGIN, database, key)
     with httpx.Client(timeout=4.0, trust_env=False) as client:
         fields = ("x_studio_variant", "product_template_image_ids", "image_1920")
         row, raw = read_template(client, url, headers, notification.event_id, fields=fields)
-        currency = row.currency_id
-        term = row.x_studio_rental_subscription
-        values = {
-            field: raw[field] for field in ProductEvent.model_fields if field in raw
-        }
-        values.update(
-            _action="Send Product to LYOR Website", _model="product.template", _id=row.id,
-            currency=currency[1] if isinstance(currency, tuple) else None,
-            x_studio_active=row.active and row.x_studio_active is True,
-            x_studio_publish_to_ecommerce=row.active and row.x_studio_publish_to_ecommerce,
-            x_studio_rental_subscription=term[1] if isinstance(term, tuple) else term,
-            website_images=[],
-        )
-        for field in ("x_studio_rental_subscription_per_month", "x_studio_security_deposit"):
-            if values.get(field) is False:
-                values[field] = 0
-        event = ProductEvent.model_validate(values)
+        event = template_event(row, raw)
         if not event.published:
             return event, {"studio": {"images": [], "variants": []}, "media_blobs": {}}
         studio, blobs = studio_catalogue(client, url, headers, event, row, raw)
@@ -332,7 +338,7 @@ async def sync_studio_notification(db, notification, key, database):
 
 
 async def apply_event(db: AsyncSession, event: ProductEvent, *, category=None, variants=None, image_map=None,
-                      taxes=None, studio=None, media_blobs=None):
+                      taxes=None, studio=None, media_blobs=None, media_refs=None, media_digests=None, claim=None):
     # Serialize before reading the version, including the first insert for a template.
     await lock_template(db, event.id)
     saved = (await db.execute(select(odoo_versions).where(
@@ -348,7 +354,7 @@ async def apply_event(db: AsyncSession, event: ProductEvent, *, category=None, v
             if not same_event:
                 raise EventConflict("Different data has the same Odoo write_date. Reconcile in Odoo first.")
             return "skipped", []
-        if same_event and studio == previous.get("studio"):
+        if media_digests is None and same_event and studio == previous.get("studio"):
             return "skipped", []
     product = await db.get(Product, event.product_id, with_for_update=True)
     if product is not None and (product.company_id != "lyor-demo" or product.slug != event.product_id):
@@ -373,7 +379,7 @@ async def apply_event(db: AsyncSession, event: ProductEvent, *, category=None, v
     if studio is not None:
         options = studio["variants"] if event.published else (product.variants if product else [])
     taxes = taxes if taxes is not None else previous.get("taxes", [])
-    taxes = [tax for tax in taxes if tax["id"] in event.taxes_id]
+    taxes = sorted((tax for tax in taxes if tax["id"] in event.taxes_id), key=lambda tax: tax["id"])
     if set(event.taxes_id) != {tax["id"] for tax in taxes}:
         missing.append("tax details")
     if category is None and product is None:
@@ -388,26 +394,53 @@ async def apply_event(db: AsyncSession, event: ProductEvent, *, category=None, v
         deposit_paise=paise(event.x_studio_security_deposit), images=paths, image=paths[0] if paths else "",
         variants=options, active=event.x_studio_active, published=event.published,
     )
+    projection_hash = fingerprint({"product": values, "taxes": taxes})
+    same_projection = product is not None and fingerprint({
+        "product": {key: getattr(product, key) for key in values}, "taxes": previous.get("taxes", []),
+    }) == projection_hash
+    optimized = media_digests is not None
     action = "updated" if product is not None else "imported"
     if product is None:
         product = Product(id=event.product_id, slug=event.product_id, sku=event.product_id, company_id="lyor-demo",
                           cities=["noida"], material="", color="", components=[], featured=False, stock=0, **values)
         db.add(product)
-    else:
+    elif not optimized or not same_projection:
         for key, value in values.items():
             setattr(product, key, value)
+    else:
+        action = "skipped"
     await db.flush()
     payload = {"event": raw, "images": image_map, "taxes": taxes}
     if studio is not None:
         payload["studio"] = studio
-        for digest, (content_type, content) in media_blobs.items():
-            await db.execute(insert(odoo_images).values(
-                product_id=event.product_id, digest=digest, content_type=content_type, content=content,
-            ).on_conflict_do_nothing())
-        await db.execute(delete(odoo_images).where(odoo_images.c.product_id == event.product_id,
-                                                   odoo_images.c.digest.not_in(media_blobs)))
+        if optimized:
+            payload.update(projection_hash=projection_hash, media_refs=media_refs)
+            published_digests = set(await db.scalars(select(odoo_images.c.digest).where(
+                odoo_images.c.product_id == event.product_id,
+            )))
+            missing_digests = media_digests - published_digests
+            if missing_digests:
+                copied = set(await db.scalars(insert(odoo_images).from_select(
+                    ["product_id", "digest", "content_type", "content"], select(
+                        literal(event.product_id), staged_images.c.digest, staged_images.c.content_type, staged_images.c.content,
+                    ).where(staged_images.c.source == claim["source"], staged_images.c.template_id == event.id,
+                            staged_images.c.lease == claim["lease"], staged_images.c.digest.in_(missing_digests)),
+                ).on_conflict_do_nothing().returning(odoo_images.c.digest)))
+                if copied != missing_digests:
+                    raise CatalogCheckError("Missing staged media", code="staged_media_missing", retryable=True)
+            if obsolete := published_digests - media_digests:
+                await db.execute(delete(odoo_images).where(odoo_images.c.product_id == event.product_id,
+                                                           odoo_images.c.digest.in_(obsolete)))
+        else:
+            for digest, (content_type, content) in media_blobs.items():
+                await db.execute(insert(odoo_images).values(
+                    product_id=event.product_id, digest=digest, content_type=content_type, content=content,
+                ).on_conflict_do_nothing())
+            await db.execute(delete(odoo_images).where(odoo_images.c.product_id == event.product_id,
+                                                       odoo_images.c.digest.not_in(media_blobs)))
     ledger = dict(written_at=event.write_date, payload=payload)
-    await db.execute(insert(odoo_versions).values(product_id=event.product_id, **ledger).on_conflict_do_update(
-        index_elements=[odoo_versions.c.product_id], set_=ledger,
-    ))
+    if not optimized or saved is None or saved["written_at"] != event.write_date or previous != payload:
+        await db.execute(insert(odoo_versions).values(product_id=event.product_id, **ledger).on_conflict_do_update(
+            index_elements=[odoo_versions.c.product_id], set_=ledger,
+        ))
     return action, missing

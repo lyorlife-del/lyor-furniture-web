@@ -55,6 +55,17 @@ class QuoteDto(Input):
     pin: PIN
 
 
+class RentalEnquiryDto(Input):
+    cartId: UUIDText
+    cartRevision: Annotated[JsonInt, Field(ge=1)]
+    phone: Phone
+    pin: PIN
+
+
+class RentalEnquiryResponse(BaseModel):
+    receiptId: str
+
+
 class AddressDto(Input):
     name: Annotated[str, StringConstraints(min_length=2, max_length=80)]
     phone: Phone

@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 
 from app.db.models import Product
+from app.integrations.odoo_sync_state import fingerprint
 
 from .common import AppSettings, DEMO_PINS, VALIDATION, Db, public_listing, record
 from .location import catalogue_city
@@ -110,7 +111,15 @@ async def product(slug: str, db: Db, request: Request, response: Response, setti
         response.headers["Cache-Control"] = "no-store"
         city = await catalogue_city(db, deliveryPin, settings)
         return (await scoped_products(db, [product], city))[0]
-    return public_product(product)
+    data = public_product(product)
+    if settings.odoo_incremental_enabled and product.id.startswith("odoo-live-"):
+        # Visibility is checked by the query before returning a validator.
+        # Use the response itself so non-Odoo inventory changes also invalidate it.
+        etag = '"' + fingerprint(data) + '"'
+        response.headers.update({"ETag": etag, "Cache-Control": "private, no-store"})
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "private, no-store"})
+    return data
 
 
 @router.get("/bundles", operation_id="listBundles", response_model=CatalogResponse, response_model_exclude_unset=True)

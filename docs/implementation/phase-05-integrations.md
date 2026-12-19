@@ -199,4 +199,17 @@ The catalogue and detail APIs expose `catalogueActive` on Odoo products, reflect
 
 The existing Odoo reconciliation updates the projected Active flag. No database migration is required. Regressions cover toggling the Active value while a listing stays published, displaying Available at zero checkout stock, and keeping checkout controls gated. The GitHub rollout smoke check also verifies the presence of the boolean on Odoo listings.
 
+### Rental-only storefront and enquiry
+
+1. Leave `STOREFRONT_BUY_ENABLED=false` in the Next.js runtime. The storefront hides Buy navigation and purchase options, redirects old buy collection URLs, and shows rentals for buy-mode product and search links. Customers with saved purchase lines can remove them explicitly.
+2. Select a preferred rental term, variant and quantity on an active, published Odoo listing and add it as a guest. Cart eligibility uses the catalogue’s Active value and a valid variant. Inventory and pricing are confirmed by the LYOR team after the request. Inactive listings keep their notification or delivery availability action.
+3. Submit the Odoo rental request from the cart with a contact number and delivery PIN. This guest flow is available while SMS verification is pending. The existing Figma sign-in dialog remains available for account access. FastAPI validates the current cart revision, product publication, activation and selected variants before sending the request.
+4. Configure `LYOR_RENTAL_ENQUIRY_EMAIL`, `LYOR_RENTAL_ENQUIRY_FROM` and the Secret Manager-backed `LYOR_RENTAL_ENQUIRY_RESEND_KEY` on FastAPI. Use a verified sender address for Resend. FastAPI emails the products, variant names, quantities, preferred rental terms, number and PIN to the team mailbox. The customer sees a receipt after the provider accepts the email. The provider’s idempotency window covers retries with the same cart revision and contact details. The request does not create a reservation, payment or ERP order. [Resend email API](https://resend.com/docs/api-reference/emails/send-email)
+
+This update adds `POST /api/v1/rental-enquiries` and requires no database migration. Staging deployment requires explicitly enabling `LYOR_STAGING_RENTAL_ENQUIRIES_ENABLED=true` on FastAPI. The staging proxy then allows cart writes for Odoo rentals and requests sent to the configured LYOR mailbox. To disable the staging pilot, set that flag to `false`. To restore previous behaviour locally, revert the matching frontend and API changes. Existing carts remain stored, and the regular demo checkout and email draft retain their existing configuration.
+
+#### Incremental catalogue synchronization · 2026-12-12
+
+The [incremental sync implementation](odoo-incremental-sync.md) introduces durable discovery checkpoints, per-product retries, image checksum reuse and conditional storefront detail validation. Migration `0008_odoo_incremental` adds the sync tables. Existing production-facing contracts use the same publication, stock, pricing, variant and consent rules. The feature is disabled until its staging prerequisites and rollout are approved.
+
 Passed 113 FastAPI tests, 31 Playwright journeys and five web unit tests. Staging desktop and mobile checks matched the source flags. Odoo showed Active unchecked for Harnest Armchair and Cassie Dining Table. Nordic Bed had Active checked and Publish to eCommerce unchecked, and its staging detail API returned 404. See the [staging revisions](phase-06-gcp-staging.md#odoo-active-status-on-the-storefront).

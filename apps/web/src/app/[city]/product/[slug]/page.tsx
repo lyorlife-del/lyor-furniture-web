@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { serverApi } from "@/lib/server-api";
+import { storefrontBuyEnabled } from "@/lib/storefront-config";
 import { rentalTenure, type Product, type RentalTenure } from "@/lib/types";
 import { ProductDetails } from "@/components/product-details";
 import { Suspense } from "react";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function ProductPage({ params, searchParams }: Props) {
   const [{ city, slug }, search] = await Promise.all([params, searchParams]);
-  const mode = search.mode === "buy" ? "buy" : "rent";
+  const mode = storefrontBuyEnabled() && search.mode === "buy" ? "buy" : "rent";
   const tenure = rentalTenure(search.tenure);
   let product: Product;
   let selectedPin = "";

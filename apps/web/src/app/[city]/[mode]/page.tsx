@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -9,6 +9,7 @@ import { ProductGridLoading } from "@/components/product-grid-loading";
 import { CatalogNavigation } from "@/components/catalog-navigation";
 import { DeliveryLocationButton } from "@/components/delivery-location-button";
 import { serverApi } from "@/lib/server-api";
+import { storefrontBuyEnabled } from "@/lib/storefront-config";
 import { readCatalogLocation, validCatalogueCity } from "@/lib/catalog-location";
 import {
   categories,
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Catalog({ params, searchParams }: Props) {
   const [{ city, mode }, search] = await Promise.all([params, searchParams]);
   if (mode !== "rent" && mode !== "buy") notFound();
+  if (mode === "buy" && !storefrontBuyEnabled()) redirect(`/${encodeURIComponent(city)}/rent`);
   let location, valid;
   try {
     [location, valid] = await Promise.all([readCatalogLocation(), validCatalogueCity(city)]);

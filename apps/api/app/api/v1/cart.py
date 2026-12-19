@@ -15,6 +15,19 @@ CART_REFERENCE = re.compile(r"[0-9a-f-]{36}", re.IGNORECASE | re.ASCII)
 CART_CONFLICT = "Cart changed in another tab. Refresh and try again."
 
 
+def is_odoo_rental(line: dict) -> bool:
+    return line["mode"] == "rent" and line["productId"].startswith("odoo-live-")
+
+
+def validate_odoo_rental(line: dict, product: Product | None, city: str) -> None:
+    from .pricing import listing_available
+
+    if not listing_available(product, city):
+        raise HTTPException(409, "A rental listing is no longer available in this city")
+    if not any(option["id"] == line["variantId"] for option in product.variants):
+        raise HTTPException(400, "Choose a valid product variant")
+
+
 async def find_cart(db: Db, cart_id: str, settings: AppSettings, token: str | None) -> Cart:
     if not CART_REFERENCE.fullmatch(cart_id):
         raise HTTPException(400, "Invalid cart reference")
@@ -37,7 +50,7 @@ async def with_products(db: Db, cart: Cart) -> dict:
                             monthlyPaise=row.monthly_paise, purchasePaise=row.purchase_paise)
                 if live:
                     lines = [line for line in cart.lines if line["productId"] == row.id]
-                    demand = sum(line["quantity"] for line in lines)
+                    demand = sum(line["quantity"] for line in lines if not is_odoo_rental(line))
                     variant_ids = {variant["id"] for variant in row.variants}
                     item["available"] = eligible and row.stock >= demand and all(
                         line["variantId"] in variant_ids and (line["mode"] != "buy" or row.purchase_paise > 0)
@@ -57,6 +70,8 @@ async def get_cart(id: str, db: Db, settings: AppSettings, authorization: Author
 async def save_cart(body: CartDto, db: Db, settings: AppSettings, authorization: Authorization = None):
     owner = require_identity(settings, authorization).id if authorization else None
     lines = [line.model_dump() for line in body.lines]
+    if settings.environment == "staging" and any(not is_odoo_rental(line) for line in lines):
+        raise HTTPException(400, "Only Odoo rentals can be added to the staging cart")
     if len({(line.productId, line.mode) for line in body.lines}) != len(lines):
         raise HTTPException(400, "Merge duplicate cart lines")
     try:
@@ -86,7 +101,11 @@ async def save_cart(body: CartDto, db: Db, settings: AppSettings, authorization:
                     select(Product).where(Product.id.in_(changed_ids), Product.company_id == DEMO_COMPANY)
                     .order_by(Product.id).with_for_update(read=True)
                 )}
-                validate_demand([line for line in lines if line["productId"] in changed_ids], inventory, body.city)
+                changed = [line for line in lines if line["productId"] in changed_ids]
+                for line in changed:
+                    if is_odoo_rental(line):
+                        validate_odoo_rental(line, inventory.get(line["productId"]), body.city)
+                validate_demand([line for line in changed if not is_odoo_rental(line)], inventory, body.city)
             cart.city = body.city
             cart.owner_id = cart.owner_id or owner
             cart.lines = lines

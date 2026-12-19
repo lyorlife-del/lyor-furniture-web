@@ -515,6 +515,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rental-enquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Rental Enquiry */
+        post: operations["submitRentalEnquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/serviceability": {
         parameters: {
             query?: never;
@@ -1664,6 +1681,22 @@ export interface components {
             /** Stockstate */
             stockState: string;
             window: components["schemas"]["Window"];
+        };
+        /** RentalEnquiryDto */
+        RentalEnquiryDto: {
+            /** Cartid */
+            cartId: string;
+            /** Cartrevision */
+            cartRevision: number;
+            /** Phone */
+            phone: string;
+            /** Pin */
+            pin: string;
+        };
+        /** RentalEnquiryResponse */
+        RentalEnquiryResponse: {
+            /** Receiptid */
+            receiptId: string;
         };
         /** ResolvedLocation */
         ResolvedLocation: {
@@ -3103,6 +3136,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submitRentalEnquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalEnquiryDto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalEnquiryResponse"];
                 };
             };
             /** @description Bad Request */

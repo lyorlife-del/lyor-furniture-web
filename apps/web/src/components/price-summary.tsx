@@ -1,9 +1,9 @@
 import { money, type Breakdown } from "@/lib/types";
-export function PriceSummary({ breakdown }: { breakdown: Breakdown }) {
+export function PriceSummary({ breakdown, buyEnabled = false }: { breakdown: Breakdown; buyEnabled?: boolean }) {
   return (
     <>
       <div className="summary-row">
-        <span>Items · first month / purchase</span>
+        <span>{buyEnabled ? "Items · first month / purchase" : "Items · first month"}</span>
         <span>{money(breakdown.subtotalPaise)}</span>
       </div>
       <div className="summary-row">

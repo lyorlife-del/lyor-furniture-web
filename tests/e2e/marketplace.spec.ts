@@ -157,10 +157,12 @@ test("search suggestions, compact pages and the demo account work on mobile", as
   await expect(
     page.getByRole("heading", { name: "Mira three-seat sofa" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const auth = page.getByRole("dialog", { name: "Welcome back." });
-  await auth.getByRole("button", { name: "Continue with demo account" }).click();
-  await expect(auth).toHaveCount(0);
+  const identity = await page.request.post("/api/session", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { identity: "demo-customer-a" },
+  });
+  expect(identity.ok()).toBeTruthy();
+  await page.reload();
   await page.getByRole("button", { name: "Your account" }).click();
   await page.getByRole("link", { name: "Your orders" }).click();
   await expect(
@@ -197,8 +199,13 @@ test("guest cart becomes an owned signed quote and pending demo order", async ({
   await page.locator(".product-card").filter({ hasText: "Mira three-seat sofa" })
     .getByRole("link", { name: /Check availability/ }).click();
   await expect(page).toHaveURL(/mira-sofa.*#rental-options/);
-  await page.getByRole("button", { name: "Add to cart" }).click();
-  await expect(page.getByRole("status")).toContainText("added to your cart");
+  const addToCart = page.getByRole("button", { name: "Add to Cart" });
+  const rentNow = page.getByRole("button", { name: "Rent Now" });
+  const addBounds = await addToCart.boundingBox();
+  const rentBounds = await rentNow.boundingBox();
+  expect(addBounds?.height).toBe(52);
+  expect(addBounds?.width).toBeCloseTo(rentBounds?.width ?? 0, 0);
+  await addToCart.click();
   await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
   await page.screenshot({ path: ".data/screenshots/figma-cart-confirmation-desktop.png" });
   await page
@@ -251,49 +258,55 @@ test("guest cart becomes an owned signed quote and pending demo order", async ({
   ).toBeVisible();
 });
 
-test("Figma auth previews preserve the current product selection", async ({ page }) => {
+test("rental-only cart requires phone sign-in before opening an enquiry draft", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/noida/buy");
+  await expect(page).toHaveURL(/\/noida\/rent$/);
+  await expect(page.getByRole("link", { name: "Buy", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/noida/product/mira-sofa");
-  await expect(page.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+  const headerLogin = page.getByRole("button", { name: "Sign in", exact: true });
+  await headerLogin.click();
+  const auth = page.getByRole("dialog", { name: "Welcome back." });
+  await expect(auth.locator(".storefront-auth-editorial")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(headerLogin).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/noida/product/mira-sofa?mode=buy");
+  const mobileAddToCart = page.getByRole("button", { name: "Add to Cart" });
+  const mobileRentNow = page.getByRole("button", { name: "Rent Now", exact: true });
+  await expect(mobileAddToCart).toBeEnabled();
+  const mobileAddBounds = await mobileAddToCart.boundingBox();
+  const mobileRentBounds = await mobileRentNow.boundingBox();
+  expect(mobileAddBounds?.height).toBe(52);
+  expect(mobileAddBounds?.width).toBeCloseTo(mobileRentBounds?.width ?? 0, 0);
+  await expect(page.getByRole("button", { name: "Buy", exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: "12 months" }).check();
   await page.getByLabel("Quantity", { exact: true }).selectOption("2");
-  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
-  const trigger = page.getByRole("button", { name: "Sign in", exact: true });
-  await trigger.click();
-  const auth = page.getByRole("dialog");
-  await expect(auth.getByRole("heading", { name: "Welcome back." })).toBeFocused();
-  await page.screenshot({ path: ".data/screenshots/figma-sign-in-desktop.png" });
-  await auth.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(auth.getByRole("alert")).toContainText("sample contact and password");
-  await auth.getByRole("button", { name: /Create new account/ }).click();
-  await expect(auth.getByRole("heading", { name: "Make yourself at home." })).toBeVisible();
-  await page.screenshot({ path: ".data/screenshots/figma-sign-up-desktop.png" });
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.screenshot({ path: ".data/screenshots/figma-sign-up-mobile.png" });
-  await auth.getByLabel("Full name").click();
-  await auth.getByLabel("Email or mobile number").click();
-  await auth.getByLabel(/Password/).click();
-  await auth.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(auth.getByText("No account or password was changed.")).toBeVisible();
-  await auth.getByRole("button", { name: "Back to sign in" }).click();
-  await page.screenshot({ path: ".data/screenshots/figma-sign-in-mobile.png" });
-  await auth.getByRole("button", { name: "Use OTP instead" }).click();
-  await auth.getByLabel("One-time code").fill("123450");
-  await auth.getByRole("button", { name: "Verify code" }).click();
-  await expect(auth.getByRole("alert")).toContainText("123456");
-  await auth.getByLabel("One-time code").fill("123456");
-  await auth.getByRole("button", { name: "Verify code" }).click();
-  await expect(auth).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
-  await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("2");
-  await page.getByRole("button", { name: "Rent now", exact: true }).click();
+  await mobileRentNow.click();
   const review = page.getByRole("dialog", { name: "Review your rental" });
   await expect(review.getByText("12 months")).toBeVisible();
   await review.getByRole("button", { name: "Add selection to cart" }).click();
-  await expect(review).toHaveCount(0);
-  await expect(page.getByText(/Added to your demo rental cart/)).toBeVisible();
-  await page.screenshot({ path: ".data/screenshots/figma-cart-confirmation-mobile.png" });
+  await page.getByRole("link", { name: "View your cart and request a quote" }).click();
+  const cartLogin = page.getByRole("button", { name: "Sign in to send rental enquiry" });
+  await cartLogin.click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(auth.locator(".storefront-auth-editorial")).toBeHidden();
+  await expect(auth.locator("input")).toHaveCount(1);
+  await auth.getByLabel("Mobile number (+91)").fill("9999999999");
+  await auth.getByRole("button", { name: "Send OTP" }).click();
+  await expect(auth.getByText(/SMS sign-in is not available yet/)).toBeVisible();
+  expect(await (await page.request.get('/api/session')).json()).toBeNull();
+  await auth.getByRole("button", { name: "Close authentication" }).click();
+  await expect(cartLogin).toBeFocused();
+  await expect(page.getByLabel("Rental tenure")).toHaveValue("12");
+  const identity = await page.request.post("/api/session", {
+    headers: { Origin: baseURL! }, data: { identity: "demo-customer-a" },
+  });
+  expect(identity.ok()).toBeTruthy();
+  await page.reload();
+  const draft = page.getByRole("link", { name: "Open rental enquiry email" });
+  await expect(draft).toHaveAttribute("href", /^mailto:rentals@example\.com\?/);
+  expect(decodeURIComponent((await draft.getAttribute("href"))!)).toContain("2 × Mira three-seat sofa (standard, 12 months)");
 });
 
 test("product gallery zoom closes and returns focus to the image", async ({ page }) => {

@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     odoo_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
     odoo_api_key: SecretStr | None = None
     odoo_database: str = "lyor-life"
+    rental_enquiry_email: str | None = Field(default=None, min_length=3)
+    rental_enquiry_from: str | None = Field(default=None, min_length=3)
+    rental_enquiry_resend_key: SecretStr | None = Field(default=None, min_length=1)
+    staging_rental_enquiries_enabled: bool = False
+    odoo_incremental_enabled: bool = False
+    odoo_sync_audience: str | None = None
+    odoo_sync_scheduler_email: str | None = None
+    odoo_sync_task_email: str | None = None
+    odoo_sync_queue: str | None = None
     staging_proxy_secret: SecretStr | None = Field(default=None, min_length=32)
     serviceability_admin_enabled: bool = False
     expansion_interest_enabled: bool = False
@@ -52,6 +61,12 @@ class Settings(BaseSettings):
                     or self.staging_proxy_secret == self.odoo_webhook_secret):
                 raise ValueError("staging requires separate proxy and webhook credentials and disables demo identities")
             catalogue_database_url(self)
+            if self.odoo_incremental_enabled and not (
+                self.odoo_api_key and self.odoo_sync_audience and self.odoo_sync_queue
+                and self.odoo_sync_scheduler_email and self.odoo_sync_task_email
+                and self.odoo_sync_scheduler_email != self.odoo_sync_task_email
+            ):
+                raise ValueError("Odoo sync requires a queue, API audience and separate caller identities")
             return self
         if not self.demo_mode or self.environment not in {"development", "test"}:
             raise ValueError("the foundation permits local and test demo mode only")

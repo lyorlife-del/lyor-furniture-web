@@ -48,12 +48,7 @@ export default function Orders({
           <div>
             <h2>Your home, at your pace.</h2>
             <p className="muted">Save your favorite pieces and keep your rental plans together.</p>
-            <StorefrontAuth trigger={<Button className="mt-4">Sign in or create an account</Button>} />
-            <div className="storefront-login-note"><strong>Try a demo account</strong><p>Choose a local demo identity to see the account experience.</p></div>
-            <details className="storefront-login-options">
-              <Button asChild><summary>Continue with demo account</summary></Button>
-              <div className="mt-4"><IdentityPicker customersOnly /></div>
-            </details>
+            <StorefrontAuth trigger={<Button type="button" className="mt-4">Sign in</Button>} />
             <Link href="/noida/rent" className="text-link">Continue browsing</Link>
           </div>
         </div>

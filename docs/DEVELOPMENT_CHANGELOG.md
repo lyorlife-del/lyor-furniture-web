@@ -223,3 +223,50 @@ Expanded the main-branch deployment workflow to update FastAPI, the storefront a
 ## 2026-12-09 — Odoo Active availability status
 
 Added the `catalogueActive` response field and connected the home page, catalogue cards and product details to the Odoo Active checkbox. Verified Available display at zero checkout stock while preserving checkout eligibility checks. Deployed to GCP staging after desktop and mobile smoke checks. See the [source mapping and verification](implementation/phase-05-integrations.md#odoo-active-and-storefront-availability--2026-12-09).
+
+## 2026-12-12 — Incremental Odoo reconciliation implemented locally
+
+- Added FastAPI discovery and worker endpoints, Google OIDC and Cloud Tasks adapters, and the daily audit and manual replay modes. Migration `0008_odoo_incremental` adds six tables for checkpoints, discovery leases, observations, work, linked records and transient image staging. Existing catalogue media and product tables retain their schema.
+- Added checksum-based image reuse and targeted conditional validation for Odoo product details in the Next.js server. The generated storefront contracts have no drift.
+- Passed 120 FastAPI tests, 31 Playwright journeys, 15 legacy database tests, five web unit tests, lint, type checks, the production build, and both contract generators. The offline 20-image benchmark reused every unchanged binary and downloaded only the edited binary in the one-change case.
+- Staging acceptance is pending. Verify live source field access, actual Scheduler and Cloud Tasks OIDC delivery, and billable usage before enabling the feature. See the [rollout and rollback runbook](implementation/odoo-incremental-sync.md).
+
+## 2026-12-19 — Odoo catalogue release deployed to staging
+
+- Promoted `lyor-staging-api-00011-wom` and `lyor-staging-web-00012-reh` to full staging traffic and updated the `lyor-staging-odoo-reconcile` job image.
+- Verified API health, storefront readiness, three Odoo rental listings, catalogue flags and an HTTP 200 response for both the rental page and a stored product image.
+- The updated full reconciliation job completed successfully in staging execution `lyor-staging-odoo-reconcile-4mn6p`.
+- Incremental sync remains disabled. The five-minute full reconciliation schedule remains in use. Schema migration `0008`, Cloud Tasks and incremental scheduler activation remain pending.
+- To roll back this release, route staging traffic to API revision `lyor-staging-api-00006-teg` and web revision `lyor-staging-web-00009-tex`. Restore the reconciliation job image to `fastapi@sha256:53d5976fbb1e0778d968bc08004a7e8ed36c6f1def088c16d812d4f73228f94e` from the `lyor-staging` Artifact Registry repository.
+
+## 2026-12-19 — Rental-only storefront and phone sign-in screen
+
+- Added a Next.js runtime flag for Buy, updated catalogue and cart navigation, and added the phone-only sign-in page with a return path to the guest cart.
+- Added the signed-in rental enquiry draft using the configured mailbox. The draft lists eligible rental products, variants, quantities, tenures and the saved PIN.
+- Kept the FastAPI contracts and database schema intact. OTP verification and automatic email delivery remain pending. See the [pilot flow and configuration](implementation/phase-05-integrations.md#rental-only-storefront-and-enquiry) for rollback.
+- Passed 31 Playwright flows, 120 FastAPI tests, 15 legacy database tests and 5 web unit tests. Lint, type checks, production build, API contract generation and documentation checks also passed. Verified locally with disposable databases and a fictional enquiry address.
+
+## 2026-12-19 — Figma sign-in layout restored for mobile-number entry
+
+- Reused the existing Figma sign-in dialog, imagery, LYOR branding and responsive styles. The form accepts a mobile number and provides a Send OTP action with SMS delivery pending. Header, cart, checkout, account and direct sign-in share the dialog.
+- No API or database changes. To roll back the layout, restore the previous Next.js revision. Verified the desktop and mobile dialog, cart retention, 31 Playwright flows, 120 FastAPI tests, five web unit tests, lint, type checks and the production build.
+
+## 2026-12-19 — Odoo rental requests before inventory integration
+
+- Active, published Odoo rentals with valid variants can be saved to the cart without rentable stock or a fixed source term. The guest cart collects a mobile number and PIN before sending the LYOR team a rental request.
+- `POST /api/v1/rental-enquiries` revalidates the saved cart and sends a plain-text request through the configured Resend mailbox. There are no schema changes and no commercial order, stock reservation or payment is created. See the [pilot configuration and rollback](implementation/phase-05-integrations.md#rental-only-storefront-and-enquiry).
+- Passed 122 FastAPI tests, 31 Playwright flows, 15 legacy database tests and five web unit tests. Build, lint, type checks, contract generation and documentation checks passed. The mobile smoke used mocked email delivery. After restarting local FastAPI, the live local cart accepted Nordic Bed, Harnest Armchair and Cassie Dining Table, and the test cart was emptied. Live mailbox delivery and the GCP rollout are pending.
+
+## 2026-12-19 — Figma product cart controls deployed to staging web
+
+- Updated [product-details.tsx](../apps/web/src/components/product-details.tsx) to keep rental tenure options visible when non-Odoo, non-pilot items change availability across PINs, and updated [loc01-verification.mjs](../tests/parity/loc01-verification.mjs) to pass `STOREFRONT_BUY_ENABLED=false` and `RENTAL_ENQUIRY_EMAIL` to the preview server. Added mobile button-dimension assertions in [marketplace.spec.ts](../tests/e2e/marketplace.spec.ts) and save-confirmation/focus-return unit tests in [product-variants.test.tsx](../apps/web/test/product-variants.test.tsx).
+- Verified `npm.cmd run lint`, `typecheck`, `test` (6/6 web, 8/8 API unit), `test:db` (15/15), `contracts`, `contracts:fastapi`, `build`, `docs:check`, and `node tests/parity/loc01-verification.mjs` (122 FastAPI pytest tests, 31/31 Playwright journeys).
+- Built and pushed `web:staging-20261219-cart-ui` (`sha256:9cacae9ee4d7e1a959ba4c2204f769c069e93ede0c7928972ac0a9121f84f06a`) and promoted `lyor-staging-web-00014-poy` to 100% traffic after smoke-checking `/api/health/ready`, `/noida/buy` redirect (`307 /noida/rent`), `/`, `/api/catalog?mode=rent&city=noida` (`3` Odoo listings), `/noida/product/odoo-live-3592` (`200`), and `/api/odoo-images/...` (`200 image/webp`).
+- `lyor-staging-api-00011-wom` was kept in place; rebuilding `infra/Dockerfile.fastapi` locally failed TLS verification against `ghcr.io/astral-sh/uv:0.11.25` (`x509: certificate signed by unknown authority`). `LYOR_ODOO_INCREMENTAL_ENABLED`, `LYOR_STAGING_RENTAL_ENQUIRIES_ENABLED`, and migration `0008` remain disabled/pending. To roll back the web release, route traffic to `lyor-staging-web-00012-reh`.
+
+## 2026-12-19 — FastAPI rental cart pilot enabled on staging
+
+- Layered updated `apps/api/app`, `apps/api/alembic`, and `apps/api/alembic.ini` onto the cached `fastapi:odoo-incremental-20261212-r1` dependency image (matching the unchanged `pyproject.toml`/`uv.lock` from `2026-12-12`) to bypass the local `ghcr.io` TLS proxy error without modifying `infra/Dockerfile.fastapi`.
+- Pushed `fastapi:staging-20261219-cart-ui` (`sha256:2cc50671c89e21542f4cca65e857fca6cff2316f1ac076e6f91cb48780c8c28b`), deployed tagged candidate `lyor-staging-api-00013-geq` with `LYOR_STAGING_RENTAL_ENQUIRIES_ENABLED=true`, verified ID-token `/api/v1/health` (`200`) and anonymous `401` on `/api/v1/catalog` and `/api/v1/cart`, then promoted to 100% traffic and removed the temporary tag.
+- Verified live staging end-to-end through `https://lyor-staging-web-15040804081.asia-east1.run.app`: `/api/health/ready` (`200`), `PUT /api/cart` adding `odoo-live-3597` / variant `30221` (`200`, `lines=1`, `rev=1`) and clearing it (`200`, `lines=0`, `rev=2`), while `POST /api/quotes` remains `403`.
+- `LYOR_ODOO_INCREMENTAL_ENABLED` stays `false`, migration `0008` remains pending, and Resend email settings (`LYOR_RENTAL_ENQUIRY_EMAIL`, `LYOR_RENTAL_ENQUIRY_FROM`, `LYOR_RENTAL_ENQUIRY_RESEND_KEY`) are not yet configured. To roll back, route API traffic to `lyor-staging-api-00011-wom` and web traffic to `lyor-staging-web-00012-reh`.

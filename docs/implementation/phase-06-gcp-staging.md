@@ -94,3 +94,7 @@ Actionlint, Bash syntax validation and nine mocked rollout scenarios passed. The
 ## Odoo Active status on the storefront
 
 FastAPI revision `lyor-staging-api-00006-teg` exposes the projected Active value, and storefront revision `lyor-staging-web-00009-tex` displays the corresponding availability status. The tagged revisions passed API and desktop and mobile browser checks before promotion, and the usual staging catalogue URL returned the new field afterward. The five-minute reconciliation continues to supply the source flag. Roll back the display change by routing the storefront to `lyor-staging-web-00006-zoq` and the API to `lyor-staging-api-00003-fur`.
+
+## Incremental Odoo rollout
+
+Follow the [incremental sync runbook](odoo-incremental-sync.md#staging-setup-and-cutover) to provision the private Scheduler and Cloud Tasks path, migrate the staging database, run read-only discovery, then switch from the legacy five-minute full scan. The retained Cloud Run job provides the daily audit and manual recovery. The current staging resource configuration is the rollback baseline.

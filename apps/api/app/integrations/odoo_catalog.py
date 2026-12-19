@@ -2,8 +2,11 @@
 
 import argparse
 import json
+import json
 import os
+import re
 from collections.abc import Mapping
+from time import monotonic
 from typing import Any
 
 import httpx
@@ -11,7 +14,11 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 
 class CatalogCheckError(Exception):
-    pass
+    def __init__(self, message, *, code="source_data", retryable=False, retry_after=None):
+        super().__init__(message)
+        self.code = code
+        self.retryable = retryable
+        self.retry_after = retry_after
 
 
 class OdooProduct(BaseModel):
@@ -45,15 +52,35 @@ def read_odoo(
     client: httpx.Client, url: httpx.URL, headers: Mapping[str, str], model: str,
     method: str, arguments: Mapping[str, Any],
 ) -> Any:
+    if method not in {"search_read", "fields_get"} or not re.fullmatch(r"[a-z_]+(?:\.[a-z_]+)+", model):
+        raise CatalogCheckError("Only approved Odoo read methods are supported.", code="source_method")
     try:
-        response = client.post(f"{str(url).rstrip('/')}/json/2/{model}/{method}",
-                               headers=headers, json=arguments, follow_redirects=False)
-    except httpx.RequestError:
-        raise CatalogCheckError("Could not reach Odoo. Check the URL, TLS, and network access.") from None
-    if response.status_code != 200:
-        raise CatalogCheckError(f"Odoo {model} read returned HTTP {response.status_code}.")
+        with client.stream("POST", f"{str(url).rstrip('/')}/json/2/{model}/{method}",
+                           headers=headers, json=arguments, follow_redirects=False) as response:
+            status = response.status_code
+            if status != 200:
+                retry_after = response.headers.get("Retry-After", "")
+                raise CatalogCheckError(f"Odoo {model} read returned HTTP {status}.", code=f"odoo_http_{status}",
+                                        retryable=status in (408, 429) or status >= 500,
+                                        retry_after=int(retry_after) if retry_after.isdecimal() and len(retry_after) < 9 else None)
+            fields = set(arguments.get("fields", ()))
+            limit = 40 * 1024 * 1024
+            if arguments.get("limit") == 2 and fields.intersection({"datas", "image_1920", "image_1024", "image_variant_1024"}):
+                limit = 7_100_000
+            data = bytearray()
+            deadline = response.request.extensions.get("lyor_odoo_deadline")
+            for chunk in response.iter_bytes(chunk_size=64 * 1024):
+                if deadline is not None and monotonic() >= deadline:
+                    raise CatalogCheckError("Odoo read exceeded its time budget", code="source_deadline", retryable=True)
+                if len(data) + len(chunk) > limit:
+                    raise CatalogCheckError("Odoo read exceeded the response limit.", code="source_response_limit")
+                data.extend(chunk)
+    except httpx.RequestError as error:
+        code = "odoo_timeout" if isinstance(error, httpx.TimeoutException) else "odoo_connection"
+        raise CatalogCheckError("Could not reach Odoo. Check the URL, TLS, and network access.",
+                                code=code, retryable=True) from None
     try:
-        return response.json()
+        return json.loads(data)
     except ValueError:
         raise CatalogCheckError("Odoo returned a non-JSON response.") from None
 

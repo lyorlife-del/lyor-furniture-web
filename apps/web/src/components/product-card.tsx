@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Button } from "@lyor/ui";
 import {
   categoryLabel,
+  canRequestRental,
   money,
   catalogueImageIsDynamic,
   odooStartingRent,
@@ -23,6 +24,7 @@ export function ProductCard({
   const pilot = product.id.startsWith("pilot-");
   const fromOdoo = product.id.startsWith("odoo-live-");
   const catalogueActive = product.catalogueActive ?? product.available;
+  const canChooseRental = mode === "rent" && canRequestRental(product);
   const href = `/noida/product/${product.slug}?mode=${mode}`;
   const target =
     mode === "rent" && tenure !== 6 ? `${href}&tenure=${tenure}` : href;
@@ -89,9 +91,9 @@ export function ProductCard({
             : fromOdoo ? "Sale price" : "Sample purchase price"}
         </p>
         <Button asChild className="product-card-cta">
-          <Link href={product.availabilityInterest ? target + "#availability-interest" : product.available ? target + "#rental-options" : target}>
-            {product.availabilityInterest ? (catalogueActive ? "Check delivery availability" : "Notify me when available") : product.available && mode === "rent"
-              ? "Check availability"
+          <Link href={canChooseRental ? target + "#rental-options" : product.availabilityInterest ? target + "#availability-interest" : target}>
+            {canChooseRental ? (fromOdoo ? "Choose rental options" : "Check availability") : product.availabilityInterest
+              ? (catalogueActive ? "Check delivery availability" : "Notify me when available")
               : "View details"}{" "}
             <span aria-hidden="true">→</span>
           </Link>

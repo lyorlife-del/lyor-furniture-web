@@ -27,6 +27,7 @@ const names = Object.fromEntries(
   ]),
 );
 names.odoo = `lyor_test_odoo_loc01_${suffix}`;
+names.odooSync = `lyor_test_odoo_sync_${suffix}`;
 const dsn = (key) =>
   `postgresql://lyor_test:local_test_only@127.0.0.1:5433/${names[key]}`;
 const python = resolve(
@@ -144,6 +145,8 @@ async function preview(enabled, port) {
     DEMO_MODE: "true",
     API_URL: "http://127.0.0.1:4161/api/v1",
     WEB_ORIGIN: `http://127.0.0.1:${port}`,
+    STOREFRONT_BUY_ENABLED: "false",
+    RENTAL_ENQUIRY_EMAIL: "rentals@example.com",
     LOCATION_SERVICEABILITY_ENABLED: String(enabled),
     LOCATION_DETECTION_ENABLED: String(enabled),
     LOCATION_CATALOGUE_ENABLED: String(enabled),
@@ -224,7 +227,7 @@ try {
     run(python, ["-m", "alembic", "stamp", "0001_legacy"], { env: pyEnv(key) });
     run(python, ["-m", "alembic", "upgrade", "head"], { env: pyEnv(key) });
   }
-  for (const key of ["fresh", "odoo"]) {
+  for (const key of ["fresh", "odoo", "odooSync"]) {
     await pg.createDatabase(names[key]);
     run(python, ["-m", "alembic", "upgrade", "head"], { env: pyEnv(key) });
   }
@@ -245,6 +248,7 @@ try {
         LYOR_LOC05_TEST_DATABASE_URL: dsn("admin"),
         LYOR_PHASE02_TEST_DATABASE_URL: dsn("phase02"),
         LYOR_PHASE05_TEST_DATABASE_URL: dsn("odoo"),
+        LYOR_ODOO_SYNC_TEST_DATABASE_URL: dsn("odooSync"),
       },
     });
     const consentDowngrade = spawnSync(python, ["-m", "alembic", "downgrade", "0004_delivery_checkout"], {

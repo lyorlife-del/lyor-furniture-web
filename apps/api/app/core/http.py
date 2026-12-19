@@ -4,6 +4,8 @@ from time import monotonic
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
+from app.integrations.odoo_sync_gcp import TICK_PATH, WORK_PATH
+
 
 class LegacyHttpLimits:
     def __init__(self, app):
@@ -20,14 +22,18 @@ class LegacyHttpLimits:
             method, path = scope["method"], scope["path"]
             webhook = method == "POST" and path == "/api/v1/webhooks/odoo/product-template"
             healthy = method == "GET" and path == "/api/v1/health"
-            if not webhook and not healthy:
+            sync = method == "POST" and path in {TICK_PATH, WORK_PATH}
+            if not webhook and not healthy and not sync:
                 secret = settings.staging_proxy_secret.get_secret_value().encode()
                 supplied = Headers(scope=scope).get("x-lyor-staging-proxy", "").encode()
                 if not compare_digest(secret, supplied):
                     await JSONResponse({"message": "Authentication required"}, 401)(scope, receive, send)
                     return
-                if not (method == "GET" or (method == "POST" and path.startswith("/api/v1/products/")
-                                            and path.endswith("/availability-interest"))):
+                rental_pilot = settings.staging_rental_enquiries_enabled and (method, path) in {
+                    ("PUT", "/api/v1/cart"), ("POST", "/api/v1/rental-enquiries"),
+                }
+                if not (method == "GET" or rental_pilot or (method == "POST" and path.startswith("/api/v1/products/")
+                                                            and path.endswith("/availability-interest"))):
                     await JSONResponse({"message": "This action is disabled in staging"}, 403)(scope, receive, send)
                     return
         client = scope.get("client")
@@ -44,7 +50,7 @@ class LegacyHttpLimits:
                 scope, receive, send
             )
             return
-        if scope["method"] == "POST" and (scope["path"].rstrip("/") == "/api/v1/serviceability/interests"
+        if scope["method"] == "POST" and (scope["path"].rstrip("/") in {"/api/v1/serviceability/interests", "/api/v1/rental-enquiries"}
                                           or scope["path"].endswith("/availability-interest")):
             if len(self.interest_windows) > 1000:
                 self.interest_windows = {ip: window for ip, window in self.interest_windows.items() if window[1] > now}

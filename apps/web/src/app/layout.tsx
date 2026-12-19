@@ -4,7 +4,8 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { StoreProvider } from "@/components/store-provider";
 import { locationCatalogueEnabled, readCatalogPreference } from "@/lib/catalog-location";
-import { demoCookie, demoIdentity } from "@/lib/demo-session";
+import { demoCookie, demoEnabled, demoIdentity } from "@/lib/demo-session";
+import { rentalEnquiryRecipient, storefrontBuyEnabled } from "@/lib/storefront-config";
 import "./globals.css";
 import "./editorial-home.css";
 import "./marketplace.css";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s | LYOR Furniture",
   },
   description:
-    "Thoughtful furniture for the way you live. Explore the LYOR rental, purchase and room-bundle demo.",
+    "Thoughtful furniture for the way you live. Explore LYOR rentals and room bundles.",
   robots: { index: false, follow: false },
 };
 export default async function RootLayout({
@@ -30,6 +31,9 @@ export default async function RootLayout({
         </a>
         <StoreProvider
           initialSession={session}
+          buyEnabled={storefrontBuyEnabled()}
+          enquiryEmail={rentalEnquiryRecipient()}
+          demoCheckoutEnabled={demoEnabled()}
           catalogueLocation={locationCatalogueEnabled()}
           deliveryCheckout={locationCatalogueEnabled() && process.env.LOCATION_CHECKOUT_ENABLED === "true"}
           deliveryAdmin={process.env.LOCATION_ADMIN_ENABLED === "true"}

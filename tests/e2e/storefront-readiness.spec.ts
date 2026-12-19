@@ -66,9 +66,9 @@ test("saved cart keeps its ID and PIN through an outage and retries", async ({
   page,
 }) => {
   await page.goto("/noida/product/mira-sofa");
-  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByRole("button", { name: "Add to Cart" }).click();
   await expect(
-    page.getByText("Mira three-seat sofa added to your cart"),
+    page.getByText(/Added to your demo rental cart/),
   ).toBeVisible();
   await page.evaluate(() => localStorage.setItem("lyor-pin-v1", "201304"));
   let finish!: () => void;
@@ -122,16 +122,9 @@ test("a missing product and changed product options render the correct state", a
   ).toBeVisible();
   await page.goto("/noida/product/mira-sofa");
   await page.getByRole("combobox", { name: "Quantity", exact: true }).selectOption("3");
-  await page.getByRole("link", { name: "Buy", exact: true }).click();
-  await page
-    .locator('a[href="/noida/product/mira-sofa?mode=buy"]')
-    .filter({
-      has: page.getByRole("heading", { name: "Mira three-seat sofa" }),
-    })
-    .click();
-  await expect(page).toHaveURL(/mira-sofa\?mode=buy/);
+  await page.goto("/noida/product/mira-sofa?tenure=12");
   await expect(page.getByRole("combobox", { name: "Quantity", exact: true })).toHaveValue("1");
-  await expect(page.getByRole("group", { name: "Rental plan" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "12 months" })).toBeChecked();
 });
 
 test("a pending category change keeps the previous results visible", async ({
@@ -165,9 +158,9 @@ test("a pending category change keeps the previous results visible", async ({
 test("quote expires while checkout is still open", async ({ page }) => {
   await page.clock.install();
   await page.goto("/noida/product/mira-sofa");
-  await page.getByRole("button", { name: "Add to cart" }).click();
+  await page.getByRole("button", { name: "Add to Cart" }).click();
   await expect(
-    page.getByText("Mira three-seat sofa added to your cart"),
+    page.getByText(/Added to your demo rental cart/),
   ).toBeVisible();
   await page.getByRole("link", { name: /^Cart/ }).click();
   await page.getByRole("button", { name: /Aarav Demo customer A/ }).click();

@@ -19,6 +19,11 @@ export function odooStartingRent(product: Product) {
   );
   return rates.length ? Math.min(...rates) : product.monthlyPaise;
 }
+export function canRequestRental(product: Product) {
+  return product.id.startsWith("odoo-live-")
+    ? (product.catalogueActive ?? product.available) && product.variants.length > 0
+    : product.available;
+}
 export type Line = components["schemas"]["LineDto"];
 export type Cart = Omit<components["schemas"]["CartResponse"], "products"> & {
   products: (components["schemas"]["CartResponse"]["products"][number] & { available?: boolean })[];

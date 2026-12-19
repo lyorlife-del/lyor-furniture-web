@@ -8,6 +8,7 @@ import { useStore } from "@/components/store-provider";
 import { PriceSummary } from "@/components/price-summary";
 import { IdentityPicker } from "@/components/identity-picker";
 import { StorefrontIntro } from "@/components/storefront-pages";
+import { StorefrontAuth } from "@/components/storefront-auth";
 import { storeQuote, useCurrentQuote } from "@/lib/hooks";
 import { api, errorMessage } from "@/lib/api";
 import { DeliveryLocationButton } from "@/components/delivery-location-button";
@@ -21,6 +22,9 @@ import {
 } from "@/lib/types";
 export default function CartPage() {
   const {
+    buyEnabled,
+    enquiryEmail,
+    demoCheckoutEnabled,
     cart,
     cartState,
     pin,
@@ -35,6 +39,7 @@ export default function CartPage() {
   const [input, setInput] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [sentRequest, setSentRequest] = useState<{ cartId: string; revision: number; receiptId: string } | null>(null);
   const quoteRequest = useRef<AbortController | null>(null);
   const scope = (session?.id ?? "") + ":" + cataloguePin;
   const [window, setWindow] = useState({ scope, id: "" });
@@ -44,8 +49,12 @@ export default function CartPage() {
   useEffect(() => {
     if (!cataloguePin || !cart?.lines.length) return;
     const controller = new AbortController();
+    const deliveryLines = cart.lines.filter(line => line.mode === "rent"
+      ? !line.productId.startsWith("odoo-live-")
+      : buyEnabled);
+    if (!deliveryLines.length) return;
     api<{ unavailable: string[]; message: string | null }>("serviceability/cart-availability", {
-      method: "POST", body: JSON.stringify({ pincode: cataloguePin, lines: cart.lines }), signal: controller.signal,
+      method: "POST", body: JSON.stringify({ pincode: cataloguePin, lines: deliveryLines }), signal: controller.signal,
     }).then(result => {
       const names = cart.products.filter(p => result.unavailable.includes(p.id)).map(p => p.name);
       if (!controller.signal.aborted) setWarning({ pin: cataloguePin, cart, message: [result.message, names.join(", ")].filter(Boolean).join(" ") });
@@ -53,14 +62,28 @@ export default function CartPage() {
       if (!controller.signal.aborted) setWarning({ pin: cataloguePin, cart, message: "Availability could not be checked for this PIN." });
     });
     return () => controller.abort();
-  }, [cart, cataloguePin]);
+  }, [buyEnabled, cart, cataloguePin]);
   const quote = useCurrentQuote(cart, session, pin);
   const products = new Map(
     cart?.products?.map((product) => [product.id, product]),
   );
   const unavailable = (id: string) => !products.has(id) || products.get(id)?.available === false;
-  const hasUnavailable = cart?.lines.some(line => unavailable(line.productId));
-  const validQuote = !hasUnavailable && quote && Boolean(quote.delivery) === deliveryCheckout ? quote : null;
+  const lines = cart?.lines ?? [];
+  const rentalLines = lines.filter(line => line.mode === "rent");
+  const odooRequest = rentalLines.some(line => line.productId.startsWith("odoo-live-"));
+  const hasHiddenPurchases = !buyEnabled && rentalLines.length < lines.length;
+  const hasUnavailable = lines.some(line => unavailable(line.productId));
+  const validQuote = !hasUnavailable && !hasHiddenPurchases && quote && Boolean(quote.delivery) === deliveryCheckout ? quote : null;
+  const canEnquire = rentalLines.length > 0 && !rentalLines.some(line => unavailable(line.productId)) &&
+    (odooRequest || !cataloguePin || (warning?.cart === cart && warning.pin === cataloguePin && !warning.message));
+  const requestSent = sentRequest && sentRequest.cartId === cart?.id && sentRequest.revision === cart.revision;
+  const enquiryHref = session?.role === "customer" && canEnquire && enquiryEmail
+    ? `mailto:${enquiryEmail}?subject=${encodeURIComponent("LYOR rental enquiry")}&body=${encodeURIComponent([
+      "Hello LYOR, I would like to enquire about renting:",
+      ...rentalLines.map(line => `${line.quantity} × ${products.get(line.productId)?.name} (${line.variantId}, ${line.tenure} months)`),
+      ...(cataloguePin || pin ? [`Delivery PIN: ${cataloguePin || pin}`] : []),
+    ].join("\r\n"))}`
+    : "";
   useEffect(() => {
     return () => quoteRequest.current?.abort();
   }, []);
@@ -90,7 +113,7 @@ export default function CartPage() {
   }
   async function submitQuote(event: React.FormEvent) {
     event.preventDefault();
-    if (hasUnavailable) return;
+    if (hasUnavailable || hasHiddenPurchases || odooRequest) return;
     if (!cart || quoteRequest.current) return;
     const controller = new AbortController();
     quoteRequest.current = controller;
@@ -106,10 +129,39 @@ export default function CartPage() {
       if (!controller.signal.aborted) setBusy(false);
     }
   }
+  async function submitRentalRequest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cart || !canEnquire || !odooRequest || busy || requestSent) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ receiptId: string }>("rental-enquiries", {
+        method: "POST",
+        body: JSON.stringify({ cartId: cart.id, cartRevision: cart.revision, phone: form.get("phone"), pin: form.get("pin") }),
+      });
+      setSentRequest({ cartId: cart.id, revision: cart.revision, receiptId: result.receiptId });
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeHiddenPurchases() {
+    setBusy(true);
+    setError("");
+    try {
+      await saveLines(rentalLines);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="section-wrap storefront-page">
       <StorefrontIntro title="Your rental cart" description="A considered home starts with a few good pieces." />
-      {cart?.lines.length ? (
+      {demoCheckoutEnabled && !odooRequest && cart?.lines.length ? (
       <div className="demo-callout">
         Local demo · Prices, availability and taxes are synthetic. No real
         reservation or payment is made.
@@ -136,7 +188,7 @@ export default function CartPage() {
           </div>
           <div className="storefront-cart-note">
             <h2>A little clarity, before you rent.</h2>
-            <p>Local demo requests use synthetic prices and availability. Checkout does not collect payment.</p>
+            <p>Send a rental enquiry to confirm pricing and delivery.</p>
             <Link href="/account/orders" className="text-link">My Account</Link>
           </div>
         </>
@@ -146,7 +198,14 @@ export default function CartPage() {
             {warning && warning.cart === cart && warning.pin === cataloguePin && warning.message && (
               <div className="notice" role="status">{warning.message} Your items are saved. <DeliveryLocationButton /></div>
             )}
+            {hasHiddenPurchases && (
+              <div className="notice">
+                <p>Your saved cart contains older items outside the rental catalogue.</p>
+                <Button variant="outline" disabled={busy} onClick={removeHiddenPurchases}>Keep rental items only</Button>
+              </div>
+            )}
             {cart.lines.map((line, index) => {
+              if (!buyEnabled && line.mode !== "rent") return null;
               const product = products.get(line.productId);
               return (
                 <article className="cart-line" key={line.productId + line.mode}>
@@ -181,11 +240,13 @@ export default function CartPage() {
                         : "Purchase"}{" "}
                       · {line.variantId}
                     </p>
-                    {product ? (
+                    {product && line.mode === "rent" && product.id.startsWith("odoo-live-") ? (
+                      <p>Rental price confirmed by the LYOR team.</p>
+                    ) : product ? (
                       <p>
                         {money(
                           line.mode === "rent"
-                            ? product.id.startsWith("pilot-") || product.id.startsWith("odoo-live-")
+                            ? product.id.startsWith("pilot-")
                               ? product.monthlyPaise
                               : rentalPrice(product, line.tenure)
                             : product.purchasePaise,
@@ -195,7 +256,7 @@ export default function CartPage() {
                     ) : (
                       <p>Listing unavailable. Remove it or try again.</p>
                     )}
-                    {product?.available === false && <p role="status">Currently unavailable. Remove this item or wait for it to become available before checkout.</p>}
+                    {product?.available === false && <p role="status">Currently unavailable. Remove this item to continue.</p>}
                     {line.mode === "rent" ? (
                       <div className="cart-tenure">
                         <label htmlFor={`cart-tenure-${index}`}>
@@ -256,15 +317,45 @@ export default function CartPage() {
             <Link className="text-link inline-block mt-6" href="/noida/rent">
               Keep exploring
             </Link>
-            {!session ? (
+            {demoCheckoutEnabled && !odooRequest && !session ? (
               <div className="mt-8">
                 <IdentityPicker customersOnly />
               </div>
             ) : null}
           </div>
           <aside className="panel sticky-summary">
-            <h2>The complete picture.</h2>
-            <form onSubmit={submitQuote}>
+            <h2>{odooRequest ? "Rental request" : "Rental enquiry"}</h2>
+            {requestSent ? (
+              <div role="status">
+                <p>Your rental request was sent to the LYOR team. We’ll contact you to confirm pricing and delivery.</p>
+                <p className="small-note">Reference {sentRequest.receiptId}</p>
+              </div>
+            ) : !canEnquire ? (
+              <p className="small-note">Add available rentals and resolve any delivery availability issues before continuing.</p>
+            ) : odooRequest ? (
+              <form onSubmit={submitRentalRequest}>
+                <p className="small-note">The LYOR team will confirm availability, pricing and delivery. There is no payment at this step.</p>
+                <label htmlFor="rental-contact">Mobile number (+91)</label>
+                <input id="rental-contact" name="phone" type="tel" autoComplete="tel-national" inputMode="numeric"
+                  pattern="[6-9][0-9]{9}" maxLength={10} disabled={busy} required />
+                <label htmlFor="rental-pin">Delivery PIN</label>
+                <input id="rental-pin" name="pin" inputMode="numeric" autoComplete="postal-code"
+                  pattern="[0-9]{6}" maxLength={6} defaultValue={cataloguePin || pin} disabled={busy} required />
+                <Button className="mt-4 w-full" disabled={busy}>
+                  {busy ? "Sending request…" : "Place rental request"}
+                </Button>
+              </form>
+            ) : !session ? (
+              <StorefrontAuth trigger={<Button type="button">Sign in to send rental enquiry</Button>} />
+            ) : enquiryHref ? (
+              <>
+                <Button asChild><a href={enquiryHref}>Open rental enquiry email</a></Button>
+                <p className="small-note">Review and send the draft from your email app. Sending an enquiry does not reserve stock.</p>
+              </>
+            ) : (
+              <p className="small-note">{session.role === "customer" ? "Rental enquiry email is not configured yet." : "Sign in with a customer account to send an enquiry."}</p>
+            )}
+            {demoCheckoutEnabled && !odooRequest && <form onSubmit={submitQuote}>
               {deliveryCheckout ? (
                 <>
                   <DeliveryLocationButton />
@@ -305,18 +396,18 @@ export default function CartPage() {
                   />
                 </>
               )}
-              <Button className="quote-button" disabled={busy || hasUnavailable || (deliveryCheckout && !slotId)}>
+              <Button className="quote-button" disabled={busy || hasUnavailable || hasHiddenPurchases || (deliveryCheckout && !slotId)}>
                 {busy ? "Checking your cart…" : "Get a server quote"}
               </Button>
-            </form>
+            </form>}
             {error ? (
               <p role="alert" className="notice error-notice mt-4">
                 {error}
               </p>
             ) : null}
-            {validQuote ? (
+            {demoCheckoutEnabled && !odooRequest && (validQuote ? (
               <div className="mt-6">
-                <PriceSummary breakdown={validQuote.breakdown} />
+                <PriceSummary breakdown={validQuote.breakdown} buyEnabled={buyEnabled} />
                 <p className="small-note">
                   Quote expires at{" "}
                   {new Date(validQuote.expiresAt).toLocaleTimeString("en-IN", {
@@ -340,7 +431,7 @@ export default function CartPage() {
                 Your total will include demo delivery and tax. Quotes expire
                 after 15 minutes and must be refreshed after cart changes.
               </p>
-            )}
+            ))}
           </aside>
         </div>
       )}

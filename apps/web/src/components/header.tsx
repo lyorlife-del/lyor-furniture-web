@@ -23,7 +23,7 @@ export function Header({
   currentLocation?: boolean;
   coverageInterest?: boolean;
 }) {
-  const { cart, cartState, pin, setPin, session, notify } = useStore(),
+  const { buyEnabled, cart, cartState, pin, setPin, session, notify } = useStore(),
     pathname = usePathname();
   const [open, setOpen] = useState(false),
     [input, setInput] = useState(""),
@@ -34,7 +34,7 @@ export function Header({
     [busy, setBusy] = useState(false);
   const locationRequest = useRef<AbortController | null>(null);
   const cartCount =
-    cart?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
+    cart?.lines.reduce((sum, line) => sum + (buyEnabled || line.mode === "rent" ? line.quantity : 0), 0) ?? 0;
   useEffect(() => () => locationRequest.current?.abort(), []);
   function changeLocationOpen(next: boolean) {
     if (!next) {
@@ -152,7 +152,7 @@ export function Header({
             </Dialog.Portal>
           </Dialog.Root>
         )}
-        <StoreSearch key={pathname} mode={pathname.endsWith("/buy") ? "buy" : "rent"} />
+        <StoreSearch key={pathname} mode={buyEnabled && pathname.endsWith("/buy") ? "buy" : "rent"} />
         <div className="editorial-header-actions">
           <WishlistLink />
           <Link
@@ -194,7 +194,7 @@ export function Header({
           )}
         </div>
       </header>
-      <HomeNavigation key={pathname} showBuy={pathname !== "/"} />
+      <HomeNavigation key={pathname} showBuy={buyEnabled && pathname !== "/"} />
     </div>
   );
 }

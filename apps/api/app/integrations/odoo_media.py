@@ -11,17 +11,18 @@ BYTE_LIMIT = 64 * 1024 * 1024
 ENCODED_IMAGE_LIMIT = 7_000_000
 
 
-def read_rows(client, url, headers, model, ids, fields):
+def read_rows(client, url, headers, model, ids, fields, *, batch_size=5):
     if len(ids) > IMAGE_LIMIT or len(ids) != len(set(ids)):
         raise CatalogCheckError(f"Too many or duplicate {model} records.")
     result = {}
-    for batch in batched(ids, 5):
+    for batch in batched(ids, batch_size):
         rows = read_odoo(client, url, headers, model, "search_read", {
             "context": {"active_test": False}, "domain": [["id", "in", list(batch)]],
             "fields": ["id", *fields], "limit": len(batch) + 1,
         })
         if not isinstance(rows, list) or len(rows) != len(batch) or {row["id"] for row in rows} != set(batch):
-            raise CatalogCheckError(f"Could not reconcile the linked {model} records.")
+            raise CatalogCheckError(f"Could not reconcile the linked {model} records.",
+                                    code="linked_record_missing", retryable=True)
         result.update((row["id"], row) for row in rows)
     return result
 
@@ -35,6 +36,7 @@ class CatalogueMedia:
         self.product_id = product_id
         self.blobs = {}
         self.size = 0
+        self.digests = set()
 
     def add(self, encoded):
         if not isinstance(encoded, str) or len(encoded) > ENCODED_IMAGE_LIMIT:
@@ -49,11 +51,18 @@ class CatalogueMedia:
         else:
             raise CatalogCheckError("Unsupported Odoo image format.")
         digest = hashlib.sha256(data).hexdigest()
-        if digest not in self.blobs:
+        if digest not in self.digests:
             self.size += len(data)
-            if self.size > BYTE_LIMIT or len(self.blobs) >= IMAGE_LIMIT:
+            if self.size > BYTE_LIMIT or len(self.digests) >= IMAGE_LIMIT:
                 raise CatalogCheckError("Odoo product media exceeds the catalogue limit.")
-            self.blobs[digest] = (content_type, data)
+            self.store(digest, content_type, data)
+        return self.image_path(digest)
+
+    def store(self, digest, content_type, data):
+        self.blobs[digest] = (content_type, data)
+
+    def image_path(self, digest):
+        self.digests.add(digest)
         return f"/api/odoo-images/{self.product_id}/{digest}"
 
     def gallery(self, client, url, headers, ids, *, template_id, variant_id=None):
@@ -75,3 +84,17 @@ class CatalogueMedia:
                 raise CatalogCheckError("Gallery image belongs to a different product.")
             urls.append(self.add(row["image_1024"]))
         return urls
+
+    def attachments(self, client, url, headers, ids):
+        rows = read_rows(client, url, headers, "ir.attachment", ids, ["datas"])
+        return [self.add(rows[identifier]["datas"]) for identifier in ids]
+
+    def template_image(self, client, url, headers, raw):
+        return self.add(raw["image_1920"]) if raw["image_1920"] else None
+
+    def variant_image(self, client, url, headers, identifier):
+        row = read_rows(client, url, headers, "product.product", [identifier], ["image_variant_1024"])[identifier]
+        return self.add(row["image_variant_1024"]) if row["image_variant_1024"] else None
+
+    def variants(self, client, url, headers, ids, fields):
+        return read_rows(client, url, headers, "product.product", ids, fields)

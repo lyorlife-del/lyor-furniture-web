@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from hmac import compare_digest
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, StringConstraints, field_validator
 from sqlalchemy import select
@@ -17,6 +17,7 @@ from app.integrations.odoo_events import (
     EventConflict, ProductEvent, StudioProductNotification, apply_event, resolve_event_details,
     sync_studio_notification,
 )
+from app.integrations.odoo_sync import replay
 from .common import AppSettings, Authorization, Db, public_listing
 from .contracts import EnquiryDto, Input
 
@@ -37,6 +38,7 @@ class EventResult(BaseModel):
     openapi_extra={"security": [{"bearer": []}]},
 )
 async def product_template(event: ProductEvent | StudioProductNotification, db: Db, settings: AppSettings, response: Response,
+                           request: Request,
                            authorization: Authorization = None):
     response.headers["Cache-Control"] = "no-store"
     if not settings.odoo_webhook_secret:
@@ -55,6 +57,13 @@ async def product_template(event: ProductEvent | StudioProductNotification, db: 
         notice = event if isinstance(event, StudioProductNotification) else StudioProductNotification.model_validate({
             "_action": "Normalized product notification(#1)", "_id": event.event_id, "_model": "product.template",
         })
+        if settings.odoo_incremental_enabled:
+            result = await replay(request.app.state.sessions, settings, notice.event_id)
+            if result.get("code") == "projection_conflict":
+                raise HTTPException(409, "The Odoo template conflicts with an existing listing")
+            if result["outcome"] in {"busy", "superseded", "retry_scheduled", "failed"}:
+                raise HTTPException(503, "Could not reconcile the Odoo template. Retry the notification.")
+            return EventResult(outcome=result["outcome"], productId=f"odoo-live-{notice.event_id}", missing=result["missing"])
         try:
             outcome, missing = await sync_studio_notification(
                 db, notice, settings.odoo_api_key.get_secret_value(), settings.odoo_database,

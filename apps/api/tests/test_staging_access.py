@@ -40,3 +40,14 @@ def test_staging_rejects_untrusted_reads_and_commercial_writes():
         assert client.put("/api/v1/cart", headers={"X-LYOR-Staging-Proxy": PROXY}).status_code == 403
         assert client.post("/api/v1/quotes", headers={"X-LYOR-Staging-Proxy": PROXY}).status_code == 403
         assert client.post("/api/v1/webhooks/odoo/product-template", json={}).status_code == 400
+
+
+def test_staging_rental_enquiries_only_open_cart_and_enquiry_behind_proxy():
+    headers = {"X-LYOR-Staging-Proxy": PROXY}
+    with TestClient(create_app(settings(staging_rental_enquiries_enabled=True))) as client:
+        assert client.put("/api/v1/cart", json={}).status_code == 401
+        assert client.post("/api/v1/rental-enquiries", json={}).status_code == 401
+        assert client.put("/api/v1/cart", json={}, headers=headers).status_code in {400, 422}
+        assert client.post("/api/v1/rental-enquiries", json={}, headers=headers).status_code in {400, 422}
+        assert client.post("/api/v1/quotes", json={}, headers=headers).status_code == 403
+        assert client.post("/api/v1/orders", json={}, headers=headers).status_code == 403

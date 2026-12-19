@@ -1,12 +1,13 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CheckCircle2, Minus, Plus, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import { Button } from "@lyor/ui";
 import {
   categoryLabel,
+  canRequestRental,
   catalogueImageIsDynamic,
   money,
   rentalPrice,
@@ -30,10 +31,11 @@ export function ProductDetails({
   selectedPin?: string;
 }) {
   const {
+    buyEnabled,
+    demoCheckoutEnabled,
     cart,
     cartState,
     saveLines,
-    notify,
     refreshCart,
     catalogueLocation,
     cataloguePin,
@@ -42,9 +44,10 @@ export function ProductDetails({
   const pilot = product.id.startsWith("pilot-");
   const fromOdoo = product.id.startsWith("odoo-live-");
   const catalogueActive = product.catalogueActive ?? product.available;
-  const canBuy = product.purchasePaise > 0;
+  const canBuy = buyEnabled && product.purchasePaise > 0;
   const sourceTenure = rentalTenures.find(months => product.rentalTerm?.match(new RegExp(`^${months} months?$`, "i")));
   const [photoIndex, setPhotoIndex] = useState(0);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [mode, setMode] = useState(canBuy ? initialMode : "rent"),
     [tenure, setTenure] = useState(sourceTenure ?? initialTenure),
     [quantity, setQuantity] = useState(1),
@@ -76,9 +79,10 @@ export function ProductDetails({
             },
             tenure,
           );
-  const canAdd =
-    !busy && !refreshing && product.available && cartState.status === "ready"
-      && (!fromOdoo || mode === "buy" || Boolean(sourceTenure && monthlyPaise > 0));
+  const availableToAdd = mode === "rent" ? canRequestRental(product) : product.available;
+  const canAdd = !busy && !refreshing && availableToAdd && cartState.status === "ready";
+  const rentalEnquiry = fromOdoo && mode === "rent";
+  const demoCart = demoCheckoutEnabled && !rentalEnquiry;
   const availability = fromOdoo
     ? catalogueActive ? "Available" : "Currently unavailable"
     : refreshing
@@ -113,13 +117,12 @@ export function ProductDetails({
       if (index >= 0) {
         lines[index] = {
           ...line,
-          quantity: Math.min(10, lines[index].quantity + quantity),
+          quantity: lines[index].variantId === line.variantId ? Math.min(10, lines[index].quantity + quantity) : quantity,
         };
       } else lines.push(line);
       await saveLines(lines);
       setReview(false);
       setAdded(true);
-      notify(product.name + " added to your cart");
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -220,7 +223,14 @@ export function ProductDetails({
         </div>
         <div className="detail-content" id="rental-options">
           <p className="eyebrow">{category}</p>
-          <h1>{product.name}</h1>
+          <div className="detail-title">
+            <h1>{product.name}</h1>
+            <WishlistButton
+              href={`/noida/product/${product.slug}?mode=${mode}`}
+              name={product.name}
+              image={product.image}
+            />
+          </div>
           <p className="stock-label">{availability}</p>
           {canBuy ? (
             <div
@@ -261,6 +271,28 @@ export function ProductDetails({
               {mode === "rent" && (!fromOdoo || unitPrice > 0) ? <small> / month</small> : null}
             </p>
           </div>
+          {mode === "rent" && (availableToAdd || (!fromOdoo && !pilot)) && (
+            <fieldset className="detail-tenure" disabled={busy}>
+              <legend>{rentalEnquiry ? "Preferred rental term" : "Choose your rental tenure"}</legend>
+              <div>
+                {rentalTenures.map((months) => (
+                  <label key={months}>
+                    <input
+                      type="radio"
+                      name="rental-plan"
+                      value={months}
+                      checked={months === tenure}
+                      onChange={() => {
+                        setTenure(months);
+                        setAdded(false);
+                      }}
+                    />
+                    <span>{months} months</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {mode === "rent" && (!fromOdoo || monthlyPaise > 0) ? (
             <div className="detail-deposit">
               <span>Indicative refundable deposit</span>
@@ -286,7 +318,7 @@ export function ProductDetails({
               </select>
             </div>
           ) : null}
-          {fromOdoo && !product.available ? (
+          {fromOdoo && !availableToAdd ? (
             product.availabilityInterest ? (
               <ProductAvailabilityInterest key={product.id} slug={product.slug} deliveryUpdates={catalogueActive} />
             ) : (
@@ -301,88 +333,65 @@ export function ProductDetails({
             </p>
           ) : (
             <>
-              <div className="field-row">
-                <div>
-                  <label htmlFor="quantity">Quantity</label>
-                  <div className="detail-quantity">
-                    <button
-                      type="button"
-                      aria-label="Decrease quantity"
-                      disabled={busy || quantity === 1}
-                      onClick={() => {
-                        setQuantity(quantity - 1);
-                        setAdded(false);
-                      }}
-                    >
-                      <Minus size={14} />
-                    </button>
-                    <select
-                      id="quantity"
-                      value={quantity}
-                      disabled={busy}
-                      onChange={(e) => {
-                        setQuantity(Number(e.target.value));
-                        setAdded(false);
-                      }}
-                    >
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      aria-label="Increase quantity"
-                      disabled={busy || quantity === 10}
-                      onClick={() => {
-                        setQuantity(quantity + 1);
-                        setAdded(false);
-                      }}
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
+              <div className="detail-quantity-row">
+                <label htmlFor="quantity">Quantity</label>
+                <div className="detail-quantity">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    disabled={busy || quantity === 1}
+                    onClick={() => {
+                      setQuantity(quantity - 1);
+                      setAdded(false);
+                    }}
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <select
+                    id="quantity"
+                    value={quantity}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setQuantity(Number(e.target.value));
+                      setAdded(false);
+                    }}
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    disabled={busy || quantity === 10}
+                    onClick={() => {
+                      setQuantity(quantity + 1);
+                      setAdded(false);
+                    }}
+                  >
+                    <Plus size={14} />
+                  </button>
                 </div>
               </div>
-              {mode === "rent" ? (
-                <fieldset className="detail-tenure" disabled={busy}>
-                  <legend>Rental plan</legend>
-                  <div>
-                    {(fromOdoo ? (sourceTenure ? [sourceTenure] : []) : rentalTenures).map((months) => (
-                      <label key={months}>
-                        <input
-                          type="radio"
-                          name="rental-plan"
-                          value={months}
-                          checked={months === tenure}
-                          onChange={() => {
-                            setTenure(months);
-                            setAdded(false);
-                          }}
-                        />
-                        <span>{months} months</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ) : null}
               <div className="detail-location">
                 <span>Check delivery availability</span>
                 <DeliveryLocationButton className="catalog-delivery" />
               </div>
               <div className="detail-actions">
                 <Button
+                  ref={addButton}
                   variant={mode === "rent" ? "outline" : "default"}
-                  className="w-full"
+                  className={mode === "rent" ? "detail-cart-action detail-cart-action-outline" : "detail-cart-action"}
                   disabled={!canAdd}
                   onClick={add}
                 >
                   {busy
                     ? "Adding…"
-                    : !product.available
+                    : !availableToAdd
                       ? "Currently unavailable"
                       : cartState.status === "loading"
                         ? "Loading cart…"
-                        : "Add to cart"}
+                        : "Add to Cart"}
                 </Button>
                 {mode === "rent" ? (
                   <Dialog.Root
@@ -395,17 +404,16 @@ export function ProductDetails({
                     }}
                   >
                     <Dialog.Trigger asChild>
-                      <Button className="w-full" disabled={!canAdd}>
-                        Rent now
+                      <Button className="detail-cart-action" disabled={!canAdd}>
+                        Rent Now
                       </Button>
                     </Dialog.Trigger>
                     <Dialog.Portal>
                       <Dialog.Overlay className="dialog-overlay" />
                       <Dialog.Content className="dialog-content detail-review-dialog">
                         <Dialog.Title>Review your rental</Dialog.Title>
-                        <Dialog.Description>
-                          Review your selection before adding it to your demo
-                          cart.
+                        <Dialog.Description className="detail-review-disclosure">
+                          {demoCart ? "Demo summary · " : ""}No order or payment will be created.
                         </Dialog.Description>
                         <Dialog.Close
                           className="dialog-close"
@@ -420,7 +428,10 @@ export function ProductDetails({
                               <Image src={photo} unoptimized={catalogueImageIsDynamic(photo)} alt="" fill sizes="104px" />
                             </div>
                           ) : null}
-                          <h3>{product.name}</h3>
+                          <header>
+                            <h3>{product.name}</h3>
+                            {selectedVariant && <p>{selectedVariant.name}</p>}
+                          </header>
                         </div>
                         <dl className="detail-review-totals">
                           <div>
@@ -432,44 +443,39 @@ export function ProductDetails({
                             <dd>{quantity}</dd>
                           </div>
                           <div>
-                            <dt>Indicative monthly total</dt>
-                            <dd>{money(unitPrice * quantity)}</dd>
+                            <dt>Monthly rental total</dt>
+                            <dd>{rentalEnquiry && unitPrice === 0 ? "Rate on request" : `${money(unitPrice * quantity)} / month`}</dd>
                           </div>
                           <div>
-                            <dt>Indicative refundable deposit</dt>
-                            <dd>{money(depositPaise * quantity)}</dd>
+                            <dt>Refundable deposit</dt>
+                            <dd>{rentalEnquiry && unitPrice === 0 ? "Confirm with LYOR" : money(depositPaise * quantity)}</dd>
                           </div>
                         </dl>
-                        <p className="detail-review-delivery">
-                          {availability}. Your server quote confirms delivery
-                          and final charges.
-                        </p>
+                        <div className="detail-review-delivery">
+                          <p>Delivery status</p>
+                          <p>{rentalEnquiry ? "LYOR will confirm availability, pricing and delivery after your request." : `${availability}. Your quote confirms delivery and final charges.`}</p>
+                        </div>
                         {error ? (
                           <p role="alert" className="notice error-notice">
                             {error}
                           </p>
                         ) : null}
                         <Button
-                          className="w-full"
+                          className="detail-review-add w-full"
                           onClick={add}
                           disabled={!canAdd}
                         >
                           {busy ? "Adding…" : "Add selection to cart"}
                         </Button>
-                        <Dialog.Close className="text-link" disabled={busy}>
-                          Back to product
+                        <Dialog.Close asChild disabled={busy}>
+                          <Button variant="outline" className="detail-review-back w-full">Back to product</Button>
                         </Dialog.Close>
                       </Dialog.Content>
                     </Dialog.Portal>
                   </Dialog.Root>
                 ) : null}
-                <WishlistButton
-                  href={`/noida/product/${product.slug}?mode=${mode}`}
-                  name={product.name}
-                  image={product.image}
-                />
               </div>
-              {product.available && cartState.status === "error" ? (
+              {availableToAdd && cartState.status === "error" ? (
                 <div className="mt-4">
                   <p role="alert">{cartState.message}</p>
                   <Button variant="outline" onClick={() => void refreshCart()}>
@@ -483,26 +489,21 @@ export function ProductDetails({
                 </p>
               ) : null}
               {added ? (
-                <p className="detail-added-notice">
-                  <CheckCircle2 size={16} aria-hidden="true" />
-                  {mode === "rent"
-                    ? "Added to your demo rental cart."
-                    : "Added to your demo cart."}{" "}
-                  Your order hasn’t been placed yet.
-                </p>
+                <>
+                  <div className="detail-added-notice">
+                    <p role="status">Added to your {demoCart ? "demo " : ""}{mode === "rent" ? "rental " : ""}cart. No order has been placed.</p>
+                    <button type="button" aria-label="Dismiss cart confirmation" onClick={() => {
+                      setAdded(false);
+                      addButton.current?.focus();
+                    }}>×</button>
+                  </div>
+                  <Link href="/cart" className="small-note text-link">
+                    {demoCart ? "View your cart and request a quote" : "View your rental cart"}
+                  </Link>
+                </>
               ) : null}
-              <Link
-                href="/cart"
-                className={
-                  added
-                    ? "editorial-button editorial-outline detail-cart-link"
-                    : "small-note text-link"
-                }
-              >
-                View your cart and request a quote
-              </Link>
-              <p className="small-note">
-                <CheckCircle2 size={16} /> Demo only · no payment collected
+              <p className="detail-cart-disclosure small-note">
+                {rentalEnquiry ? "Request a rental from your cart. LYOR will confirm the details." : "Demo only · no payment collected"}
               </p>
             </>
           )}

@@ -3,6 +3,7 @@ import { Button } from "@lyor/ui";
 import { StorefrontIntro, StorefrontRow } from "@/components/storefront-pages";
 import { WishlistButton } from "@/components/wishlist";
 import { serverApi } from "@/lib/server-api";
+import { storefrontBuyEnabled } from "@/lib/storefront-config";
 import { readCatalogLocation } from "@/lib/catalog-location";
 import {
   categories,
@@ -27,7 +28,7 @@ export default async function SearchPage({
   const category = categories.find(
     (item) => item.id !== "all" && item.id === search.category,
   );
-  const mode = search.mode === "buy" ? "buy" : "rent";
+  const mode = storefrontBuyEnabled() && search.mode === "buy" ? "buy" : "rent";
   const page = Math.min(
     1000,
     Math.max(1, Math.trunc(Number(search.page)) || 1),

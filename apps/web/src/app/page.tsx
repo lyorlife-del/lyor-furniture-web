@@ -10,7 +10,7 @@ import { ProductGridLoading } from "@/components/product-grid-loading";
 import { BrandedText } from "@/components/brand-link";
 import { serverApi } from "@/lib/server-api";
 import { catalogPath, readCatalogLocation } from "@/lib/catalog-location";
-import { odooStartingRent, type Product } from "@/lib/types";
+import { canRequestRental, odooStartingRent, type Product } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -310,7 +310,7 @@ async function RentalCollections() {
         name: product.name, subtitle: product.rentalTerm ?? "", photo: product.image,
         href: `/noida/product/${product.slug}?mode=rent`, monthlyPaise: odooStartingRent(product),
         category: product.category, available: product.catalogueActive ?? product.available,
-        notify: Boolean(product.availabilityInterest),
+        notify: !canRequestRental(product),
       }));
       furnitureCards = cards.filter(card => card.category !== "appliances");
       applianceCards = cards.filter(card => card.category === "appliances");
